@@ -159,9 +159,9 @@ public final class SettingsCatalog {
 		add(g, QUEUE_ALIASES, "Aliases file", PATH, null, "The aliases (name: member, member ...). Managed on the Aliases page.");
 		add(g, QUEUE_PREFIX + "postmaster", "Postmaster", TEXT, "postmaster", "The user who receives postmaster mail.");
 		add(g, QUEUE_PREFIX + "resolver", "MX resolver", CHOICE, "jdk",
-				"jdk: the JDK's DNS. parley-dns: parley-dns with the DNS servers below (or /etc/resolv.conf). parley-dns-iterative: parley-dns from the root servers.",
+				"jdk: the JDK's DNS. parley-dns: parley-dns with the DNS servers below, or from the root servers if there are none. parley-dns-iterative: parley-dns from the root servers.",
 				"jdk", "parley-dns", "parley-dns-iterative");
-		add(g, QUEUE_PREFIX + "dnsServers", "DNS servers", LIST, "from /etc/resolv.conf", "DNS servers for parley-dns, comma separated. The checks of incoming mail use them too.");
+		add(g, QUEUE_PREFIX + "dnsServers", "DNS servers", LIST, "the root servers", "Forwarders for parley-dns, comma separated; without them parley-dns resolves from the root servers. The checks of incoming mail use the same.");
 		add(g, QUEUE_PREFIX + "preferIpv6", "Prefer IPv6", BOOLEAN, "false", "With parley-dns: try mail hosts' IPv6 addresses first.");
 		add(g, QUEUE_PREFIX + "tls", "STARTTLS to other servers", CHOICE, "opportunistic", "none, opportunistic or required.", "none", "opportunistic", "required");
 		add(g, QUEUE_PREFIX + "remotePort", "Other servers' port", PORT, "25", "The port of other mail servers.");
