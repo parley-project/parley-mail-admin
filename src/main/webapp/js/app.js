@@ -265,6 +265,11 @@
 				h('div.topbar', title, h('div.session', themePicker(), h('span.who', 'Logged in as ', h('b', state.user)), logout)),
 				h('div.banner-wrap', banner), content)));
 		shell = { nav, title, banner, content };
+		// the commit and build time of the admin at the foot of the side bar, every Parley jar in the tool tip
+		api('GET', '/build').then(b => {
+			const side = app.querySelector('aside.side');
+			if (side) side.appendChild(h('div.build', { title: b.jars.join('\n') }, b.summary));
+		}).catch(() => { /* only a convenience */ });
 		window.onhashchange = route;
 		route();
 		checkRestart();

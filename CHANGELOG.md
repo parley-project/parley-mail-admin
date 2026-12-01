@@ -2,6 +2,13 @@
 
 ## parley-mail-admin 2.0.0 (unreleased)
 
+### Added (2026-12-01: the commit and build time of the admin)
+
+- **The foot of the side bar shows the admin's version, commit and build time** (for example `parley-mail-admin 2.0.1-SNAPSHOT (28bd5da,
+  built 2026-12-01T18:38:46Z)`), and the tool tip lists every Parley jar in the war with its own commit (`GET /api/build`). The application
+  log has the same lines when the web application starts, and `--version` on the launcher prints them and stops. They come from `BuildInfo`
+  in parley-core; a jar built without a `.git` directory shows `unknown`.
+
 ### Changed (2026-11-27: logging through System.Logger only)
 
 - **The Logs page's sources are the servers**: SMTP, IMAP, POP3, FTP and DNS, plus Admin; the Mail and Net groups are

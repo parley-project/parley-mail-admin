@@ -60,6 +60,9 @@ public final class LauncherMain {
 	 * @param processName for the messages and the launcher's JMX name, e.g. Pop3Server
 	 */
 	public static void launch(String processName, String[] args, String... ids) throws InterruptedException {
+		if (ServerMain.printVersion(processName, args)) {
+			return;
+		}
 		ServerLauncher launcher;
 		try {
 			// the command line becomes system properties, which win over everything a server reads when it starts

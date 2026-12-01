@@ -28,6 +28,7 @@ import jakarta.servlet.http.HttpServlet;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import us.bringardner.parley.core.BaseObject;
+import us.bringardner.parley.core.BuildInfo;
 import us.bringardner.parley.core.util.LogHelper;
 import us.bringardner.parley.files.ConnectionSetting;
 import us.bringardner.parley.iam.AuthenticationResult;
@@ -301,6 +302,7 @@ public class ApiServlet extends HttpServlet {
 
 		// status and services
 		r.get("/status", q -> status());
+		r.get("/build", q -> build());
 		r.get("/services", q -> services());
 		r.post("/services/all/{action}", this::allServices);
 		r.post("/services/{id}/{action}", this::serviceAction);
@@ -804,6 +806,18 @@ public class ApiServlet extends HttpServlet {
 		} catch (IOException e) {
 			return dir.getPath();
 		}
+	}
+
+	/** The build information of the admin and of every Parley jar in it (BuildInfo), for the foot of the page */
+	private Object build() {
+		Map<String, Object> m = new LinkedHashMap<>();
+		m.put("summary", BuildInfo.of("parley-mail-admin").getSummary());
+		java.util.List<String> jars = new java.util.ArrayList<>();
+		for (String line : BuildInfo.versionReport("parley-mail-admin").split("\n")) {
+			jars.add(line.trim());
+		}
+		m.put("jars", jars);
+		return m;
 	}
 
 	private Object status() {
