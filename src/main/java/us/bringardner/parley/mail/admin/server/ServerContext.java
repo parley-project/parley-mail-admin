@@ -25,8 +25,8 @@ import javax.management.ObjectName;
  */
 public final class ServerContext {
 
-	/** The JMX domain of Parley's management beans (parley-net's {@code IBaseServer.JMX_DOMAIN}) */
-	public static final String JMX_DOMAIN = us.bringardner.parley.net.server.IBaseServer.JMX_DOMAIN;
+	/** The JMX domain of Parley's management beans (parley-net's {@code AbstractNetServer.JMX_DOMAIN}) */
+	public static final String JMX_DOMAIN = us.bringardner.parley.net.server.AbstractNetServer.JMX_DOMAIN;
 
 	private final Map<String, Object> shared = new ConcurrentHashMap<>();
 	private final List<ObjectName> registered = new CopyOnWriteArrayList<>();
