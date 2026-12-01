@@ -76,7 +76,7 @@ public final class AdminApp extends BaseObject implements AutoCloseable {
 	/**
 	 * Get the Logs page its entries. Parley code logs through BaseObject to the JDK's System.Logger, and log4j-jpl
 	 * (a dependency of this application) hands that to Log4j and this application's {@code log4j2.xml}, so the
-	 * {@link LogPageAppender} there receives it. {@link LogPageHandler} takes the entries of anything that logs
+	 * {@link us.bringardner.parley.mail.admin.log.LogPageAppender} there receives it. {@link LogPageHandler} takes the entries of anything that logs
 	 * through java.util.logging. Calling it again does nothing.
 	 */
 	public static void installLogger() {
