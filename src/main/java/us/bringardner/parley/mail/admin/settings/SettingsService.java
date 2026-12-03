@@ -279,7 +279,7 @@ public final class SettingsService extends BaseObject {
 	public FileSource onQueueFileSystem(String path) throws IOException {
 		String v = path.trim();
 		if (us.bringardner.parley.files.FileSourceFactory.isUrl(v)) {
-			return FileSource.of(v);
+			return us.bringardner.parley.mail.admin.server.SuiteStore.ofUrl(v);
 		}
 		us.bringardner.parley.files.FileSourceFactory factory;
 		try {

@@ -80,9 +80,31 @@ public final class SuiteStore {
 		return ret;
 	}
 
+	/**
+	 * The file a {@code filesource:} URL names. The URL is given its handler here instead of leaving the
+	 * JDK to find it: the JDK looks a handler up through the system class loader, which can't see the
+	 * parley jars inside a web application ("unknown protocol: filesource" in Tomcat).
+	 *
+	 * @param text a {@code filesource:} URL
+	 * @return the file
+	 * @throws IOException if it can't be opened
+	 */
+	public static FileSource ofUrl(String text) throws IOException {
+		String v = text.trim();
+		try {
+			return FileSourceFactory.getFileSource(new java.net.URL(null, v, new us.bringardner.parley.files.filesource.Handler()));
+		} catch (IOException | RuntimeException e) {
+			// (the URL's query holds the connection's settings and secrets: never in a message)
+			String why = e.getMessage() == null ? e.getClass().getName() : e.getMessage();
+			IOException clean = new IOException(why.replace(v, FileSourceFactory.safe(v)));
+			clean.setStackTrace(e.getStackTrace());
+			throw clean;
+		}
+	}
+
 	private static FileSource openText(String text) throws IOException {
 		try {
-			return isUrl(text) ? FileSource.of(text) : FileSourceFactory.getDefaultFactory().createFileSource(text);
+			return isUrl(text) ? ofUrl(text) : FileSourceFactory.getDefaultFactory().createFileSource(text);
 		} catch (RuntimeException e) {
 			throw new IOException(e.getMessage() != null ? e.getMessage() : e.toString(), e);
 		}

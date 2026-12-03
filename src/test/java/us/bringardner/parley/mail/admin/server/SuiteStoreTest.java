@@ -66,6 +66,13 @@ public class SuiteStoreTest {
 	}
 
 	@Test
+	public void aUrlIsOpenedWithItsOwnHandlerNotTheOneTheJdkFinds() throws Exception {
+		// (in Tomcat the JDK can't find the handler: the URL must carry it)
+		FileSource f = SuiteStore.ofUrl("  filesource:/mail?sourcetype=memory  ");
+		assertEquals("memory", f.getFileSourceFactory().getTypeId());
+	}
+
+	@Test
 	public void aStoreThatCantBeOpenedSaysSoWithoutTheQuery() {
 		IOException e = assertThrows(IOException.class, () -> SuiteStore.open("filesource:/?sourcetype=nosuch&password=hunter2", "/mail"));
 		assertFalse(String.valueOf(e.getMessage()).contains("hunter2"), e.getMessage());
