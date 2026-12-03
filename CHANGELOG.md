@@ -2,6 +2,13 @@
 
 ## parley-mail-admin 2.0.0 (unreleased)
 
+### Changed (2026-12-03: the suite's FTP servers find the mail store as the mail servers do)
+
+- **`SuiteFtp` reads `parley.mail.dataStore` (a path or a `filesource:` URL) and `parley.mail.root` (a path inside it, or a URL)**, as the mail
+  servers do; with no root the DataStore itself is the mail root. It no longer reads `parley.mail.fileSource` and its `.url`, `.user` and
+  `.password`, which parley-mail removed (`AbstractMailServer.MAIL_FILE_SOURCE_PROP`). The rest of the admin (the settings catalog,
+  `SettingsService`, `StoreSetup`) still uses `fileSource` and is next.
+
 ### Added (2026-12-01: the commit and build time of the admin)
 
 - **The foot of the side bar shows the admin's version, commit and build time** (for example `parley-mail-admin 2.0.1-SNAPSHOT (28bd5da,
