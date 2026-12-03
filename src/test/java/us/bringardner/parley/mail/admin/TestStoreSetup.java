@@ -68,20 +68,20 @@ public class TestStoreSetup {
 	@Test
 	public void itWritesIntoTheFileSystemTheSettingsName() throws Exception {
 		FileSource[] t = templates();
-		FileSource settings = file("parley-mail.properties", "parley.mail.root=/mail\nparley.mail.fileSource=recording\n"
-				+ "parley.mail.fileSource.host=db1.example.test\nparley.mail.fileSource.password=@file:/etc/parley/db.secret\n");
+		FileSource settings = file("parley-mail.properties", "parley.mail.root=/mail\n"
+				+ "parley.mail.dataStore=filesource:/?sourcetype=recording&host=db1.example.test&password=@file:/etc/parley/db.secret\n");
 		String out = run("--settings", settings.getPath(), "--store-template", t[0].getPath(), "--queue-template", t[1].getPath(),
 				"--fill", "hostname=mx1.example.test", "--fill", "domains=", "--require", "hostname", "--require", "domains");
 
 		RecordingFileSourceFactory f = RecordingFileSourceFactory.last;
-		assertEquals("db1.example.test", f.settings.getProperty("host"), "the connection settings, as a server gives them");
-		assertEquals("@file:/etc/parley/db.secret", f.settings.getProperty("password"));
+		assertTrue(f.url.getQuery().contains("host=db1.example.test"), "the connection, as the URL gives it");
+		assertTrue(f.url.getQuery().contains("password=@file:/etc/parley/db.secret"));
 		FileSource root = f.createFileSource("/mail");
 		assertEquals("# the store\nsharing=cluster\n", read(root.getChild(MailLocks.STORE_SETTINGS_FILE)));
 		assertEquals("# the queue\nhostname=mx1.example.test\ndomains=\n#smartHost=x\n",
 				read(root.getChild(".smtp-queue").getChild("queue.properties")));
-		assertTrue(out.contains("made /mail on recording .parley-store.properties"), out);
-		assertTrue(out.contains("set hostname=mx1.example.test in /mail on recording .smtp-queue/queue.properties"), out);
+		assertTrue(out.contains("made filesource:/?... /mail .parley-store.properties"), out);
+		assertTrue(out.contains("set hostname=mx1.example.test in filesource:/?... /mail .smtp-queue/queue.properties"), out);
 		assertTrue(out.contains("missing domains= in"), out);
 		assertFalse(out.contains("missing hostname"), out);
 	}
@@ -90,7 +90,7 @@ public class TestStoreSetup {
 	public void itChangesNothingThatIsThere() throws Exception {
 		FileSource[] t = templates();
 		FileSource store = dir.getChild("mail");
-		FileSource settings = file("parley-mail.properties", "parley.mail.root=" + store.getCanonicalPath() + "\nparley.mail.fileSource=fileproxy\n");
+		FileSource settings = file("parley-mail.properties", "parley.mail.root=" + store.getCanonicalPath() + "\nparley.mail.dataStore=filesource:/?sourcetype=fileproxy\n");
 		run("--settings", settings.getPath(), "--store-template", t[0].getPath(), "--queue-template", t[1].getPath(),
 				"--fill", "hostname=a.example.test", "--fill", "domains=example.test");
 		TestFiles.write(store.getChild(".parley-store.properties"), "sharing=host\n");
@@ -108,7 +108,7 @@ public class TestStoreSetup {
 	public void aQueueElsewhereUnderTheRoot() throws Exception {
 		FileSource[] t = templates();
 		FileSource store = dir.getChild("mail");
-		FileSource settings = file("parley-mail.properties", "parley.mail.root=" + store.getCanonicalPath() + "\nparley.mail.fileSource=fileproxy\n");
+		FileSource settings = file("parley-mail.properties", "parley.mail.root=" + store.getCanonicalPath() + "\nparley.mail.dataStore=filesource:/?sourcetype=fileproxy\n");
 		run("--settings", settings.getPath(), "--queue", "queues/relay", "--queue-template", t[1].getPath());
 		assertTrue(store.getChild("queues").getChild("relay").getChild("queue.properties").isFile());
 		assertThrows(IOException.class, () -> run("--settings", settings.getPath(), "--queue", "../out", "--queue-template", t[1].getPath()));
@@ -117,7 +117,7 @@ public class TestStoreSetup {
 	@Test
 	public void aLaterSettingsFileWins() throws Exception {
 		FileSource[] t = templates();
-		FileSource first = file("a.properties", "parley.mail.root=/nowhere\nparley.mail.fileSource=nosuch\n");
+		FileSource first = file("a.properties", "parley.mail.root=/nowhere\nparley.mail.dataStore=filesource:/?sourcetype=nosuch\n");
 		FileSource second = file("b.properties", "parley.mail.root=filesource:/mail?sourcetype=recording&host=db2.example.test\n");
 		run("--settings", first.getPath(), "--settings", second.getPath(), "--store-template", t[0].getPath());
 		assertTrue(RecordingFileSourceFactory.last.createFileSource("/mail").getChild(MailLocks.STORE_SETTINGS_FILE).isFile());
@@ -130,8 +130,8 @@ public class TestStoreSetup {
 		assertTrue(e.getMessage().startsWith("Can't open the mail store filesource:/mail?..."), e.getMessage());
 		assertFalse(e.getMessage().contains("hunter2"), e.getMessage());
 
-		FileSource unknown = file("u.properties", "parley.mail.root=/mail\nparley.mail.fileSource=nosuch\n");
+		FileSource unknown = file("u.properties", "parley.mail.root=/mail\nparley.mail.dataStore=filesource:/?sourcetype=nosuch\n");
 		e = assertThrows(IOException.class, () -> run("--settings", unknown.getPath()));
-		assertTrue(e.getMessage().contains("There is no file system nosuch (parley.mail.fileSource)"), e.getMessage());
+		assertTrue(e.getMessage().startsWith("Can't open the mail store filesource:/?..."), e.getMessage());
 	}
 }

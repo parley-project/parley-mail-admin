@@ -73,6 +73,6 @@ public class SettingDefTest {
 			assertNull(c.get(k), k);
 		}
 		org.junit.jupiter.api.Assertions.assertEquals(SettingDef.Type.DURATIONS, c.get("queue.retry").getType());
-		org.junit.jupiter.api.Assertions.assertEquals(SettingDef.Type.DURATION, c.get("parley.mail.imap.autologout").getType());
+		org.junit.jupiter.api.Assertions.assertEquals(SettingDef.Type.DURATION, c.get("parley.mail.imap.maxIdleTime").getType());
 	}
 }

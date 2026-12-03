@@ -39,7 +39,7 @@ public class DkimKeysOnQueueFileSystemTest {
 	@Test
 	public void aKeyIsMadeAndFoundOnTheMailRootsFileSystem() throws Exception {
 		FileSource dir = FileSourceFactory.fileProxyFactory.createFileSource(tempDir.toString());
-		TestFiles.write(dir.getChild("parley-mail.properties"), "parley.mail.root=/mail\nparley.mail.fileSource=memory\n");
+		TestFiles.write(dir.getChild("parley-mail.properties"), "parley.mail.root=/mail\nparley.mail.dataStore=filesource:/?sourcetype=memory\n");
 		FileSource users = dir.getChild("users.txt");
 		TestFiles.write(users, "");
 		FileSource aliases = dir.getChild("aliases.txt");

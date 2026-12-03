@@ -5,8 +5,6 @@ import java.io.IOException;
 import us.bringardner.parley.files.FileSource;
 import us.bringardner.parley.ftp.server.FtpServer;
 import us.bringardner.parley.mail.server.AbstractMailServer;
-import us.bringardner.parley.mail.store.MailLocks;
-import static us.bringardner.parley.net.server.AbstractNetServer.PROPERTY_DATA_STORE;
 import us.bringardner.parley.net.server.Server;
 import us.bringardner.parley.net.server.ServerMain;
 
@@ -124,13 +122,13 @@ final class SuiteFtp {
 			readUsers();
 			rootProblem = null;
 			String root = trimmed(getProperty(AbstractMailServer.MAIL_ROOT_PROP));
-			String dataStore = trimmed(getProperty(AbstractMailServer.MAIL_PREFIX + "." + PROPERTY_DATA_STORE));
+			String dataStore = trimmed(getProperty(SuiteStore.DATA_STORE));
 			if (root == null && dataStore == null) {
-				rootProblem = "set " + AbstractMailServer.MAIL_ROOT_PROP + " or " + AbstractMailServer.MAIL_PREFIX + "." + PROPERTY_DATA_STORE;
+				rootProblem = "set " + AbstractMailServer.MAIL_ROOT_PROP + " or " + SuiteStore.DATA_STORE;
 				return;
 			}
 			try {
-				mailRoot = openMailRoot(dataStore, root);
+				mailRoot = SuiteStore.open(dataStore, root);
 				String folderName = getProperty(propertyName(FtpProviders.ROOT), FtpProviders.DEFAULT_ROOT).trim();
 				FileSource folder = mailRoot.getChild(folderName.isEmpty() ? FtpProviders.DEFAULT_ROOT : folderName);
 				if (folder.getAbsolutePath().equals(mailRoot.getAbsolutePath())) {
@@ -139,9 +137,14 @@ final class SuiteFtp {
 				}
 				setFtpRoot(folder);
 				// (how the servers that share the store are let in: the store's own settings, claimed when the server prepares to start)
-				setStoreSharing(MailLocks.sharing(mailRoot));
+				if (!isStoreSharingTold()) {
+					us.bringardner.parley.net.lock.Sharing sharing = SuiteStore.sharingOf(mailRoot);
+					if (sharing != null) {
+						setStoreSharing(sharing);
+					}
+				}
 			} catch (IOException | RuntimeException e) {
-				rootProblem = "can't open the mail store " + us.bringardner.parley.files.FileSourceFactory.safe(root == null ? dataStore : root) + ": " + e.getMessage();
+				rootProblem = "can't open the mail store " + SuiteStore.describe(dataStore, root) + ": " + e.getMessage();
 			}
 			useSuiteKeyStore();
 			setRequireTls(getBooleanProperty(propertyName("requireTls"), true));
@@ -200,35 +203,6 @@ final class SuiteFtp {
 							+ " (for every mail server) or " + propertyName(Server.PROPERTY_KEY_STORE_NAME) + " (for this one)");
 				}
 			}
-		}
-
-		/**
-		 * The mail root as the mail servers find it: the suite's DataStore (a path or a {@code filesource:} URL), the root a
-		 * path inside it or a URL of its own; with no root the DataStore itself.
-		 */
-		private static FileSource openMailRoot(String dataStore, String root) throws IOException {
-			FileSource store = dataStore == null ? null : open(dataStore);
-			FileSource ret;
-			if (root == null || root.isEmpty()) {
-				ret = store;
-			} else if (root.regionMatches(true, 0, "filesource:", 0, 11) || store == null) {
-				ret = open(root);
-			} else {
-				String path = root.startsWith("/") ? root.substring(1) : root;
-				ret = path.isEmpty() ? store : store.getChild(path);
-			}
-			if (!ret.exists()) {
-				ret.mkdirs();
-			}
-			if (!ret.isDirectory()) {
-				throw new IOException("It is not a directory");
-			}
-			return ret;
-		}
-
-		private static FileSource open(String text) throws IOException {
-			return text.regionMatches(true, 0, "filesource:", 0, 11) ? FileSource.of(text)
-					: us.bringardner.parley.files.FileSourceFactory.getDefaultFactory().createFileSource(text);
 		}
 
 		private static String trimmed(String s) {

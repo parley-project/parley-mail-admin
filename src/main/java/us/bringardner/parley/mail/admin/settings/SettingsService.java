@@ -15,7 +15,7 @@ import java.util.function.Consumer;
 import us.bringardner.parley.core.BaseObject;
 import us.bringardner.parley.files.FileSource;
 import us.bringardner.parley.mail.admin.suite.ServiceId;
-import us.bringardner.parley.mail.store.MaildropRoot;
+import us.bringardner.parley.mail.admin.server.SuiteStore;
 
 /**
  * The mail suite's settings: the files the servers read, in the settings folder (the folder of
@@ -176,25 +176,24 @@ public final class SettingsService extends BaseObject {
 	 */
 	private void resolveAssets(boolean reload) throws IOException {
 		String root = trim(getEffective(SettingsCatalog.ROOT));
-		String fs = trim(getEffective(SettingsCatalog.FILE_SOURCE));
+		String fs = trim(getEffective(SettingsCatalog.DATA_STORE));
 		String queue = trim(getEffective(SettingsCatalog.SMTP_QUEUE));
 		if (queue == null) {
 			queue = SettingsCatalog.DEFAULT_QUEUE;
 		}
-		String from = root + "\u0000" + fs + "\u0000" + queue + "\u0000" + new java.util.TreeMap<>(connectionSettings());
+		String from = root + "\u0000" + fs + "\u0000" + queue;
 		if (!from.equals(assetsFrom)) {
 			assetsFrom = from;
 			storeFile = null;
 			queueFile = null;
 			assetError = null;
 			reload = true;
-			if (root == null) {
+			if (root == null && fs == null) {
 				assetError = ROOT_NOT_SET + " (" + SettingsCatalog.ROOT + ")";
 			} else {
 				try {
 					String[] segs = queueSegments(queue);
-					// opened as the servers open it (MaildropRoot): a path on the default file system, or
-					// on the one parley.mail.fileSource names with its connection settings, or a filesource: URL
+					// opened as the servers open it (SuiteStore): the root a path inside the data store, or a filesource: URL
 					FileSource r = getMailRoot();
 					storeFile = new PropertiesFile(r.getChild(us.bringardner.parley.mail.store.MailLocks.STORE_SETTINGS_FILE));
 					FileSource q = r;
@@ -207,7 +206,7 @@ public final class SettingsService extends BaseObject {
 					queueFile = null;
 					// (getMailRoot's message names the root without a URL's query)
 					assetError = e.getMessage() != null && e.getMessage().startsWith("Can't reach the mail root") ? e.getMessage()
-							: "Can't reach the mail root " + MaildropRoot.describe(root, fs) + ": " + e.getMessage();
+							: "Can't reach the mail root " + SuiteStore.describe(fs, root) + ": " + e.getMessage();
 					// try again next time: the store may be reachable then
 					assetsFrom = null;
 				}
@@ -234,59 +233,35 @@ public final class SettingsService extends BaseObject {
 	private String mailRootFrom;
 
 	/**
-	 * The file system's connection settings the servers get: every {@code parley.mail.fileSource.KEY}
-	 * the servers see (the files', or -D), as KEY.
-	 */
-	public synchronized java.util.Properties connectionSettings() {
-		Map<String, String> all = new LinkedHashMap<>();
-		for (PropertiesFile f : files) {
-			all.putAll(f.getValues());
-		}
-		all.putAll(jvm);
-		java.util.Properties ret = new java.util.Properties();
-		String prefix = SettingsCatalog.FILE_SOURCE + ".";
-		for (String k : all.keySet()) {
-			if (k.startsWith(prefix) && k.length() > prefix.length()) {
-				String v = getEffective(k);
-				if (v != null) {
-					ret.setProperty(k.substring(prefix.length()), v.trim());
-				}
-			}
-		}
-		return ret;
-	}
-
-	/**
 	 * True if the mail root is a path on the default file system (this machine's disk, unless
-	 * parley.files.defaultFactory names another): a path, with no {@value SettingsCatalog#FILE_SOURCE}.
+	 * parley.files.defaultFactory names another): a path, with no {@value SettingsCatalog#DATA_STORE}.
 	 */
 	public boolean isLocalMailRoot() {
 		String root = trim(getEffective(SettingsCatalog.ROOT));
-		return root != null && !MaildropRoot.isUrl(root) && trim(getEffective(SettingsCatalog.FILE_SOURCE)) == null;
+		return root != null && !SuiteStore.isUrl(root) && trim(getEffective(SettingsCatalog.DATA_STORE)) == null;
 	}
 
 	/**
-	 * The mail root, on whatever file system it is, opened as the servers open it (parley-mail's
-	 * MaildropRoot): {@value SettingsCatalog#ROOT} on the file system {@value SettingsCatalog#FILE_SOURCE}
-	 * names with its {@code parley.mail.fileSource.*} connection settings, or a {@code filesource:}
-	 * URL. Kept open until one of those settings changes.
+	 * The mail root, on whatever file system it is, opened as the servers open it (SuiteStore):
+	 * {@value SettingsCatalog#ROOT} inside the data store {@value SettingsCatalog#DATA_STORE} names (a path or a
+	 * {@code filesource:} URL), or a {@code filesource:} URL of its own; with no root, the data store itself.
+	 * Kept open until one of those settings changes.
 	 *
 	 * @throws IOException if it isn't set or can't be reached (the message never holds a URL's query)
 	 */
 	public synchronized FileSource getMailRoot() throws IOException {
 		String root = trim(getEffective(SettingsCatalog.ROOT));
-		String fs = trim(getEffective(SettingsCatalog.FILE_SOURCE));
-		java.util.Properties connection = connectionSettings();
-		if (root == null) {
+		String store = trim(getEffective(SettingsCatalog.DATA_STORE));
+		if (root == null && store == null) {
 			throw new IOException("The mail root isn't set (" + SettingsCatalog.ROOT + ")");
 		}
-		String from = root + "\u0000" + fs + "\u0000" + new java.util.TreeMap<>(connection);
+		String from = root + "\u0000" + store;
 		if (mailRoot == null || !from.equals(mailRootFrom)) {
 			try {
-				mailRoot = MaildropRoot.open(root, fs, connection, SettingsCatalog.FILE_SOURCE);
+				mailRoot = SuiteStore.open(store, root);
 			} catch (IOException e) {
 				mailRoot = null;
-				throw new IOException("Can't reach the mail root " + MaildropRoot.describe(root, fs) + ": " + e.getMessage(), e);
+				throw new IOException("Can't reach the mail root " + SuiteStore.describe(store, root) + ": " + e.getMessage(), e);
 			}
 			mailRootFrom = from;
 		}

@@ -11,8 +11,8 @@ import us.bringardner.parley.net.server.ServerMain;
  * <li>The users are the application's registry ({@link ServerContext#users()}). Each user's root is
  * the registry's {@code userRoot} attribute, which the application sets (see the admin's users).</li>
  * <li>The files are in the mail store ({@code parley.mail.root}, on whatever file system
- * {@code parley.mail.fileSource} names), under the folder {@code <prefix>.root} (default {@code .ftp}), the
- * FTP server's own root. The store's sharing ({@code .parley-store.properties}) lets the FTP servers in.</li>
+ * {@code parley.mail.dataStore} names), under the folder {@code <prefix>.root} (default {@code .ftp}), the
+ * FTP server's own root. The store's sharing ({@code .parley-store.properties}, which the application tells the server) lets the FTP servers in.</li>
  * <li>{@code requireTls} (default true): no login before AUTH TLS (or on implicit TLS), so the mail
  * passwords never cross the network in the clear. Needs {@code parley.mail.tls.keyStore}.</li>
  * </ul>

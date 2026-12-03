@@ -30,7 +30,13 @@ public final class Pop3Providers {
 		@Override
 		public ServerMain.Service create(ServerContext context) throws Exception {
 			int port = standardPort();
-			return MailServices.service(MailServices.make(context, () -> new Pop3Server(port, Pop3Server.POP3_NAME, false)), id(),
+			return MailServices.service(MailServices.make(context, () -> new Pop3Server(port, Pop3Server.POP3_NAME, false) {
+				@Override
+				protected void settingsRead(boolean fromFile) throws java.io.IOException {
+					super.settingsRead(fromFile);
+					SuiteStore.tell(this); // the application tells the server how the store is shared
+				}
+			}), id(),
 					"POP3 server", context);
 		}
 	}
@@ -44,7 +50,13 @@ public final class Pop3Providers {
 		@Override
 		public ServerMain.Service create(ServerContext context) throws Exception {
 			int port = standardPort();
-			return MailServices.service(MailServices.make(context, () -> new Pop3Server(port, Pop3Server.POP3_NAME, true)), id(),
+			return MailServices.service(MailServices.make(context, () -> new Pop3Server(port, Pop3Server.POP3_NAME, true) {
+				@Override
+				protected void settingsRead(boolean fromFile) throws java.io.IOException {
+					super.settingsRead(fromFile);
+					SuiteStore.tell(this); // the application tells the server how the store is shared
+				}
+			}), id(),
 					"POP3 server (implicit TLS)", context);
 		}
 	}

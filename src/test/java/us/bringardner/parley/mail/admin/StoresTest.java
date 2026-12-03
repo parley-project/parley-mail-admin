@@ -246,7 +246,7 @@ public class StoresTest {
 
 	@Test
 	public void theStoresSettingsOnAnotherFileSystem() throws Exception {
-		write(file("parley-mail.properties"), "parley.mail.root=/mail\nparley.mail.fileSource=memory\n");
+		write(file("parley-mail.properties"), "parley.mail.root=/mail\nparley.mail.dataStore=filesource:/?sourcetype=memory\n");
 		SettingsService s = new SettingsService(dir, new SettingsCatalog());
 		s.load();
 		assertNull(s.getAssetError());

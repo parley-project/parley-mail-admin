@@ -101,7 +101,7 @@ the folders the group and permissions you want the servers to share.
 ### A mail store in a database
 
 The war has no JDBC file source or driver by default. To run it on a store the servers keep in MySQL
-(`parley.mail.fileSource=jdbc`), build it with the `mysql-store` profile, which adds `parley-files-jdbc` and
+(`parley.mail.dataStore=filesource:/?sourcetype=jdbc&...`, with the connection in the URL), build it with the `mysql-store` profile, which adds `parley-files-jdbc` and
 the MySQL driver to `WEB-INF/lib`:
 
 ```
@@ -113,8 +113,11 @@ its own, owned by the user Tomcat runs as with mode 600 (a secret file named by 
 that user alone), named in `JAVA_OPTS` (for example in `/etc/default/tomcat10`):
 
 ```
--Dparley.mail.fileSource.password=@file:/etc/parley/mail-db-admin.password
+-Dparley.mail.dataStore='filesource:/?sourcetype=jdbc&url=...&user=...&password=@file:/etc/parley/mail-db-admin.password'
 ```
+
+The URL carries the connection (there are no `.url`, `.user` and `.password` settings of their own any more), and the password in it is a
+reference, never the password. `parley.mail.root` (for example `/mailstore`) is a path inside that data store.
 
 Name the settings' paths without a `filesource:` URL (for example `/mailstore/.smtp-queue/aliases.txt`):
 `filesource:` URLs are not available inside the web application.
@@ -211,7 +214,7 @@ the servers read them, on the mail root's file system:
 
 | File | What |
 |---|---|
-| `<mail root>/.parley-store.properties` | The store's (Store tab): `sharing` (required), `lockDomain`, `lockProvider`, `allowUnsafe`. |
+| `<mail root>/.parley-store.properties` | The store's (Store tab): `sharing`, `lockDomain`, `lockProvider`, `allowUnsafe`. The servers don't read `sharing`: the application reads it and tells each server it starts (a server not told assumes `host`), so every server that uses the store gets the same. |
 | `<mail root>/<queue>/queue.properties` | The queue's (Queue tab), in the relay's queue folder (`parley.mail.smtp.queue`, default `.smtp-queue`): `hostname` and `domains` (required), `aliases`, `postmaster`, delivery, smart host, history, DKIM signing, ARC sealing and DMARC reports. |
 
 A store or queue without its file isn't used, and the servers refuse to start; the Dashboard says

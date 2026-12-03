@@ -2,12 +2,17 @@
 
 ## parley-mail-admin 2.0.0 (unreleased)
 
-### Changed (2026-12-03: the suite's FTP servers find the mail store as the mail servers do)
+### Changed (2026-12-03: the admin uses the servers' new settings)
 
-- **`SuiteFtp` reads `parley.mail.dataStore` (a path or a `filesource:` URL) and `parley.mail.root` (a path inside it, or a URL)**, as the mail
-  servers do; with no root the DataStore itself is the mail root. It no longer reads `parley.mail.fileSource` and its `.url`, `.user` and
-  `.password`, which parley-mail removed (`AbstractMailServer.MAIL_FILE_SOURCE_PROP`). The rest of the admin (the settings catalog,
-  `SettingsService`, `StoreSetup`) still uses `fileSource` and is next.
+- **`parley.mail.dataStore` replaces `parley.mail.fileSource` and its `.url`, `.user` and `.password`**: a path or a `filesource:` URL that carries
+  the connection (a password in it is a reference such as `@file:...`). `parley.mail.root` is a path inside it, or a URL of its own; with no root the
+  data store itself is the mail root. The Settings page, `SettingsService`, `StoreSetup` (`--settings`), the suite's FTP servers and the Dashboard open
+  the store through the new `SuiteStore`, as the servers do. In a deployment that kept the store in a database, put the connection in one
+  `parley.mail.dataStore` URL (`-Dparley.mail.dataStore=...` in Tomcat's `JAVA_OPTS`, which replaces `-Dparley.mail.fileSource.password`).
+- **`autologout` is `maxIdleTime`** on the IMAP and POP3 pages (the servers' one idle time).
+- **The application tells the servers how the store is shared.** The mail servers no longer read `.parley-store.properties`; the admin reads its `sharing`
+  (the Store tab, as before) and tells each SMTP, IMAP, POP3 and FTP server it makes before it starts, so every server of the store gets the same. A
+  server the application or a `sharedStore` setting already told is left alone; a store with no file leaves the servers' default, `host`.
 
 ### Added (2026-12-01: the commit and build time of the admin)
 

@@ -27,8 +27,8 @@ import us.bringardner.parley.logging.testing.ErrorsExpected;
 
 /**
  * A mail store that isn't on this machine's disk (a database several servers share, say): the
- * admin opens it as the servers do, with parley.mail.fileSource's connection settings or a
- * filesource: URL, for the store's and queue's settings, mailbox sizes and the SMTP history.
+ * admin opens it as the servers do, from parley.mail.dataStore (a filesource: URL carrying the connection) or a
+ * filesource: URL as the root, for the store's and queue's settings, mailbox sizes and the SMTP history.
  */
 public class RemoteStoreTest {
 
@@ -58,16 +58,16 @@ public class RemoteStoreTest {
 
 	@ErrorsExpected
 	@Test
-	public void theFileSystemGetsTheServersConnectionSettings() throws Exception {
-		settings("parley.mail.root=/mail\nparley.mail.fileSource=Recording\n"
-				+ "parley.mail.fileSource.host=db1.example.test\nparley.mail.fileSource.password=@file:/etc/parley/db.secret\n");
+	public void theDataStoreGetsItsConnectionFromTheUrl() throws Exception {
+		settings("parley.mail.root=/mail\n"
+				+ "parley.mail.dataStore=filesource:/?sourcetype=recording&host=db1.example.test&password=@file:/etc/parley/db.secret\n");
 		SettingsService s = new SettingsService(dir(), new SettingsCatalog());
 		s.load();
 		assertNull(s.getAssetError());
 		assertFalse(s.isLocalMailRoot());
 		RecordingFileSourceFactory f = RecordingFileSourceFactory.last;
-		assertEquals("db1.example.test", f.settings.getProperty("host"));
-		assertEquals("@file:/etc/parley/db.secret", f.settings.getProperty("password"), "the reference: the file system reads it");
+		assertTrue(f.url.getQuery().contains("host=db1.example.test"), f.url.getQuery());
+		assertTrue(f.url.getQuery().contains("password=@file:/etc/parley/db.secret"), "the reference: the file system reads it");
 
 		s.set("store.sharing", "cluster");
 		s.set("queue.domains", "example.test");
@@ -101,9 +101,10 @@ public class RemoteStoreTest {
 		IOException e = assertThrows(IOException.class, s::getMailRoot);
 		assertFalse(e.getMessage().contains("hunter2"), e.getMessage());
 
-		settings("parley.mail.root=/mail\nparley.mail.fileSource=nosuch\n");
+		settings("parley.mail.root=/mail\nparley.mail.dataStore=filesource:/?sourcetype=nosuch&password=hunter2\n");
 		s.load();
-		assertTrue(s.getAssetError().contains("There is no file system nosuch (" + SettingsCatalog.FILE_SOURCE + ")"), s.getAssetError());
+		assertTrue(s.getAssetError().startsWith("Can't reach the mail root filesource:/?..."), s.getAssetError());
+		assertFalse(s.getAssetError().contains("hunter2"), s.getAssetError());
 	}
 
 	@Test
@@ -131,20 +132,20 @@ public class RemoteStoreTest {
 
 	@Test
 	public void aNewConnectionOnlyWhenItsSettingsChange() throws Exception {
-		settings("parley.mail.root=/mail\nparley.mail.fileSource=recording\nparley.mail.fileSource.host=a\n");
+		settings("parley.mail.root=/mail\nparley.mail.dataStore=filesource:/?sourcetype=recording&host=a\n");
 		SettingsService s = new SettingsService(dir(), new SettingsCatalog());
 		s.load();
 		FileSource first = s.getMailRoot();
 		assertSame(first, s.getMailRoot());
-		s.set(SettingsCatalog.FILE_SOURCE + ".host", "b");
+		s.set(SettingsCatalog.DATA_STORE, "filesource:/?sourcetype=recording&host=b");
 		FileSource second = s.getMailRoot();
 		assertFalse(first == second);
-		assertEquals("b", ((RecordingFileSourceFactory) second.getFileSourceFactory()).settings.getProperty("host"));
+		assertTrue(((RecordingFileSourceFactory) second.getFileSourceFactory()).url.getQuery().contains("host=b"));
 	}
 
 	@Test
 	public void theHistoryOnTheStoresFileSystem() throws Exception {
-		settings("parley.mail.root=/mail\nparley.mail.fileSource=recording\n");
+		settings("parley.mail.root=/mail\nparley.mail.dataStore=filesource:/?sourcetype=recording\n");
 		SettingsService s = new SettingsService(dir(), new SettingsCatalog());
 		s.load();
 		FileSource h = s.getMailRoot().getChild(".smtp-history");
@@ -159,7 +160,7 @@ public class RemoteStoreTest {
 	@Test
 	public void theHistoryOnLocalDiskBesideAStoreOnAnotherFileSystem() throws Exception {
 		FileSource local = dir().getChild("local-history");
-		settings("parley.mail.root=/mail\nparley.mail.fileSource=recording\n");
+		settings("parley.mail.root=/mail\nparley.mail.dataStore=filesource:/?sourcetype=recording\n");
 		SettingsService s = new SettingsService(dir(), new SettingsCatalog());
 		s.load();
 		s.set(SettingsCatalog.QUEUE_HISTORY_FILE_SOURCE, "FileProxy");

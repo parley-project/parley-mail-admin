@@ -49,8 +49,8 @@ public final class StoreSetup {
 
 	/** The servers' setting for the root */
 	public static final String ROOT = "parley.mail.root";
-	/** The servers' setting for the root's file system */
-	public static final String FILE_SOURCE = "parley.mail.fileSource";
+	/** The servers' setting for the DataStore the root is in */
+	public static final String DATA_STORE = SuiteStore.DATA_STORE;
 	/** The queue's folder under the root when none is given */
 	public static final String DEFAULT_QUEUE = SmtpServer.QUEUE_DIRECTORY;
 	/** The queue's settings file in its folder */
@@ -116,17 +116,15 @@ public final class StoreSetup {
 			}
 		}
 		String root = settings.getProperty(ROOT);
-		if (root == null || root.trim().isEmpty()) {
-			throw new IOException("The mail root isn't set (" + ROOT + ")");
+		String source = settings.getProperty(DATA_STORE);
+		if ((root == null || root.trim().isEmpty()) && (source == null || source.trim().isEmpty())) {
+			throw new IOException("The mail root isn't set (" + ROOT + " or " + DATA_STORE + ")");
 		}
-		String source = settings.getProperty(FILE_SOURCE);
-		String where = MaildropRoot.describe(root, source);
+		String where = SuiteStore.describe(source == null || source.trim().isEmpty() ? null : source.trim(),
+				root == null || root.trim().isEmpty() ? null : root.trim());
 		FileSource store;
 		try {
-			store = MaildropRoot.open(root, source, MaildropRoot.connectionSettings(settings, FILE_SOURCE + "."), FILE_SOURCE);
-			if (!store.exists() && !store.mkdirs()) {
-				throw new IOException("Can't make it");
-			}
+			store = SuiteStore.open(source == null ? null : source.trim(), root == null ? null : root.trim());
 		} catch (IOException e) {
 			throw new IOException("Can't open the mail store " + where + ": " + e.getMessage(), e);
 		}
@@ -134,7 +132,7 @@ public final class StoreSetup {
 		if (storeTemplate != null) {
 			makeOnce(store.getChild(MailLocks.STORE_SETTINGS_FILE), storeTemplate, where + " " + MailLocks.STORE_SETTINGS_FILE);
 		}
-		FileSource queueDir = MaildropRoot.child(store, queue);
+		FileSource queueDir = MaildropRoot.child(store, queue); // (refuses a folder outside the root)
 		String queueWhere = where + " " + queue + "/" + QUEUE_SETTINGS_FILE;
 		FileSource queueFile = queueDir.getChild(QUEUE_SETTINGS_FILE);
 		if (queueTemplate != null) {

@@ -305,7 +305,7 @@ public final class AdminApp extends BaseObject implements AutoCloseable {
 					|| changed.contains(SettingsCatalog.ADMIN_JMX_PASSWORD) || changed.contains(SettingsCatalog.ADMIN_JMX_PASSWORD_FILE)) {
 				suite.connect(); // to the launchers named now (or the servers of this application)
 			}
-			if (changed.contains(SettingsCatalog.QUEUE_ALIASES) || changed.contains(SettingsCatalog.ROOT) || changed.contains(SettingsCatalog.FILE_SOURCE)
+			if (changed.contains(SettingsCatalog.QUEUE_ALIASES) || changed.contains(SettingsCatalog.ROOT) || changed.contains(SettingsCatalog.DATA_STORE)
 					|| changed.contains(SettingsCatalog.SMTP_QUEUE)) {
 				FileSource f = aliasesFile();
 				if (!f.equals(aliases.getFile())) {

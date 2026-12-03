@@ -53,7 +53,13 @@ public final class SmtpProviders {
 		@Override
 		public ServerMain.Service create(ServerContext context) throws Exception {
 			int port = standardPort();
-			SmtpServer s = MailServices.make(context, () -> new SmtpServer(port, SmtpServer.SMTP_NAME, false, false));
+			SmtpServer s = MailServices.make(context, () -> new SmtpServer(port, SmtpServer.SMTP_NAME, false, false) {
+				@Override
+				protected void settingsRead(boolean fromFile) throws java.io.IOException {
+					super.settingsRead(fromFile);
+					SuiteStore.tell(this); // the application tells the server how the store is shared
+				}
+			});
 			return service(s, id(), "SMTP server", context);
 		}
 	}
@@ -67,7 +73,13 @@ public final class SmtpProviders {
 		@Override
 		public ServerMain.Service create(ServerContext context) throws Exception {
 			int port = standardPort();
-			SmtpServer s = MailServices.make(context, () -> new SmtpServer(port, SmtpServer.SMTP_NAME, false, true));
+			SmtpServer s = MailServices.make(context, () -> new SmtpServer(port, SmtpServer.SMTP_NAME, false, true) {
+				@Override
+				protected void settingsRead(boolean fromFile) throws java.io.IOException {
+					super.settingsRead(fromFile);
+					SuiteStore.tell(this); // the application tells the server how the store is shared
+				}
+			});
 			return service(s, id(), "Submission server", context);
 		}
 	}
@@ -81,7 +93,13 @@ public final class SmtpProviders {
 		@Override
 		public ServerMain.Service create(ServerContext context) throws Exception {
 			int port = standardPort();
-			SmtpServer s = MailServices.make(context, () -> new SmtpServer(port, SmtpServer.SMTP_NAME, true, true));
+			SmtpServer s = MailServices.make(context, () -> new SmtpServer(port, SmtpServer.SMTP_NAME, true, true) {
+				@Override
+				protected void settingsRead(boolean fromFile) throws java.io.IOException {
+					super.settingsRead(fromFile);
+					SuiteStore.tell(this); // the application tells the server how the store is shared
+				}
+			});
 			return service(s, id(), "Submission server (implicit TLS)", context);
 		}
 	}

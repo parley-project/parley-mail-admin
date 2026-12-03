@@ -150,7 +150,7 @@ public class RemoteModeTest {
 
 			// started before the application saw it, with the files unchanged since: no restart needed
 			assertFalse(suite.isRestartNeeded(ServiceId.POP3));
-			app.getSettings().set("parley.mail.pop3.autologout", "700000");
+			app.getSettings().set("parley.mail.pop3.maxIdleTime", "700000");
 			assertTrue(suite.isRestartNeeded(ServiceId.POP3));
 			assertFalse(suite.isRestartNeeded(ServiceId.SMTP), "a POP3 setting");
 			long started = launcher.getServer("pop3").getStarted();

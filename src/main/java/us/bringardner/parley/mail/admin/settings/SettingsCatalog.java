@@ -61,7 +61,7 @@ public final class SettingsCatalog {
 	public static final String QUEUE_PREFIX = "queue.";
 
 	public static final String ROOT = "parley.mail.root";
-	public static final String FILE_SOURCE = "parley.mail.fileSource";
+	public static final String DATA_STORE = us.bringardner.parley.mail.admin.server.SuiteStore.DATA_STORE;
 	public static final String USERS = "parley.mail.users";
 	public static final String TLS_KEY_STORE = "parley.mail.tls.keyStore";
 	public static final String TLS_KEY_STORE_PASSWORD = "parley.mail.tls.keyStorePassword";
@@ -116,9 +116,9 @@ public final class SettingsCatalog {
 	public SettingsCatalog() {
 		Group g = group("general", "General", "The mail store's place, the users and the settings every server shares.");
 		add(g, ROOT, "Mail root", PATH, null,
-				"Where the mail lives: one directory per user (or per domain/user), the SMTP queue (.smtp-queue) and DMARC report data. Shared by SMTP, IMAP and POP3; required. The store's own settings are on the Store tab.");
-		add(g, FILE_SOURCE, "Mail root file system", TEXT, "the default (local files)",
-				"The parley-files FileSource factory for the mail root, e.g. a database or SFTP factory id. Empty for local files.");
+				"Where the mail lives, inside the data store: one directory per user (or per domain/user), the SMTP queue (.smtp-queue) and DMARC report data. Shared by SMTP, IMAP and POP3. A path in the data store, or a filesource: URL; empty: the data store itself. Required unless there is a data store. The store's own settings are on the Store tab.");
+		add(g, DATA_STORE, "Data store", TEXT, "the default (local files)",
+				"Where the servers keep their data: a path on the default file system, or a filesource: URL for any other (a database, SFTP ...), which carries its connection settings; a password in it is a reference (@file:...). The mail root is a path inside it.");
 		add(g, USERS, "Users file", PATH, null,
 				"The users every server uses (parley-net's FileUserRegistry format). The servers read it again when it changes (Users page or not), within the time below.");
 		add(g, ACL_RELOAD_INTERVAL, "Users file check", DURATION, "15s",
@@ -266,13 +266,13 @@ public final class SettingsCatalog {
 
 		g = group("imap", "IMAP", "Each IMAP server's own settings: choose the server.", ServiceId.IMAP, ServiceId.IMAPS);
 		perServer(g, "requireTls", "Require TLS", BOOLEAN, "false", "Refuse LOGIN and AUTHENTICATE until STARTTLS.");
-		perServer(g, "autologout", "Idle timeout", DURATION, "30m", "Idle sessions are closed. RFC 9051 requires at least 30 minutes.");
+		perServer(g, "maxIdleTime", "Idle timeout", DURATION, "30m", "Idle sessions are closed. RFC 9051 requires at least 30 minutes.");
 		perServer(g, "appendLimit", "Largest APPEND (bytes)", NUMBER, "104857600", "Larger messages get NO [TOOBIG].");
 		perServer(g, "defaultMailboxes", "Default mailboxes", BOOLEAN, "true", "Create Sent, Drafts, Trash, Junk and Archive for new users.");
 
 		g = group("pop3", "POP3", "Each POP3 server's own settings: choose the server.", ServiceId.POP3, ServiceId.POP3S);
 		perServer(g, "requireTls", "Require TLS", BOOLEAN, "false", "Refuse USER, PASS, APOP and AUTH until STLS.");
-		perServer(g, "autologout", "Idle timeout", DURATION, "10m", "Idle sessions are closed. RFC 1939 requires at least 10 minutes.");
+		perServer(g, "maxIdleTime", "Idle timeout", DURATION, "10m", "Idle sessions are closed. RFC 1939 requires at least 10 minutes.");
 		perServer(g, "utf8Downgrade", "UTF-8 for old clients", CHOICE, "surrogate",
 				"What a client that didn't send UTF8 gets for a message with UTF-8 headers: the RFC 6858 surrogate, or reject.", "surrogate", "reject");
 

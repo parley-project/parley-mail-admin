@@ -30,7 +30,13 @@ public final class ImapProviders {
 		@Override
 		public ServerMain.Service create(ServerContext context) throws Exception {
 			int port = standardPort();
-			return MailServices.service(MailServices.make(context, () -> new ImapServer(port, ImapServer.IMAP_NAME, false)), id(),
+			return MailServices.service(MailServices.make(context, () -> new ImapServer(port, ImapServer.IMAP_NAME, false) {
+				@Override
+				protected void settingsRead(boolean fromFile) throws java.io.IOException {
+					super.settingsRead(fromFile);
+					SuiteStore.tell(this); // the application tells the server how the store is shared
+				}
+			}), id(),
 					"IMAP server", context);
 		}
 	}
@@ -44,7 +50,13 @@ public final class ImapProviders {
 		@Override
 		public ServerMain.Service create(ServerContext context) throws Exception {
 			int port = standardPort();
-			return MailServices.service(MailServices.make(context, () -> new ImapServer(port, ImapServer.IMAP_NAME, true)), id(),
+			return MailServices.service(MailServices.make(context, () -> new ImapServer(port, ImapServer.IMAP_NAME, true) {
+				@Override
+				protected void settingsRead(boolean fromFile) throws java.io.IOException {
+					super.settingsRead(fromFile);
+					SuiteStore.tell(this); // the application tells the server how the store is shared
+				}
+			}), id(),
 					"IMAP server (implicit TLS)", context);
 		}
 	}
