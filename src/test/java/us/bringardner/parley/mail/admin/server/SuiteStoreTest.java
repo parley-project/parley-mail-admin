@@ -73,6 +73,13 @@ public class SuiteStoreTest {
 	}
 
 	@Test
+	public void fileOfTakesAUrlOrAPath() throws Exception {
+		assertEquals("memory", SuiteStore.fileOf("filesource:/mail?sourcetype=memory").getFileSourceFactory().getTypeId());
+		FileSource d = dir("fileof");
+		assertEquals(d.getAbsolutePath(), SuiteStore.fileOf(" " + d.getPath() + " ").getAbsolutePath());
+	}
+
+	@Test
 	public void aStoreThatCantBeOpenedSaysSoWithoutTheQuery() {
 		IOException e = assertThrows(IOException.class, () -> SuiteStore.open("filesource:/?sourcetype=nosuch&password=hunter2", "/mail"));
 		assertFalse(String.valueOf(e.getMessage()).contains("hunter2"), e.getMessage());

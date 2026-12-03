@@ -200,7 +200,7 @@ public final class AdminApp extends BaseObject implements AutoCloseable {
 
 	/** The users file the settings name, as the servers resolve it (parley-mail's AbstractMailServer) */
 	private FileSource usersFile() throws IOException {
-		return FileSource.of(settings.get(SettingsCatalog.USERS).trim());
+		return us.bringardner.parley.mail.admin.server.SuiteStore.fileOf(settings.get(SettingsCatalog.USERS));
 	}
 
 	/**

@@ -102,6 +102,18 @@ public final class SuiteStore {
 		}
 	}
 
+	/**
+	 * The file a setting's value names: a {@code filesource:} URL (see {@link #ofUrl(String)}) or a path
+	 * on the default file system ({@link FileSource#of(String)}).
+	 *
+	 * @param text a URL or a path
+	 * @return the file
+	 * @throws IOException if it can't be opened
+	 */
+	public static FileSource fileOf(String text) throws IOException {
+		return isUrl(text) ? ofUrl(text) : FileSource.of(text.trim());
+	}
+
 	private static FileSource openText(String text) throws IOException {
 		try {
 			return isUrl(text) ? ofUrl(text) : FileSourceFactory.getDefaultFactory().createFileSource(text);
