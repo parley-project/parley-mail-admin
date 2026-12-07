@@ -5,7 +5,7 @@ import java.io.IOException;
 import us.bringardner.parley.files.FileSource;
 import us.bringardner.parley.ftp.server.FtpServer;
 import us.bringardner.parley.mail.server.AbstractMailServer;
-import us.bringardner.parley.net.server.Server;
+import us.bringardner.parley.net.server.BlockingServer;
 import us.bringardner.parley.net.server.ServerMain;
 
 /**
@@ -154,7 +154,7 @@ final class SuiteFtp {
 		/** The suite's TLS key store, unless this server names one of its own */
 		private void useSuiteKeyStore() {
 			String keyStore = trimmed(getProperty(AbstractMailServer.MAIL_TLS_KEY_STORE_PROP));
-			if (keyStore != null && getProperty(propertyName(Server.PROPERTY_KEY_STORE_NAME)) == null) {
+			if (keyStore != null && getProperty(propertyName(BlockingServer.PROPERTY_KEY_STORE_NAME)) == null) {
 				setKeyStoreFileName(keyStore);
 				String password = getProperty(AbstractMailServer.MAIL_TLS_KEY_STORE_PASSWORD_PROP);
 				if (password != null) {
@@ -200,7 +200,7 @@ final class SuiteFtp {
 				String own = getKeyStoreFileName();
 				if (own == null || own.trim().isEmpty()) {
 					problems.add("implicit TLS needs a key store: set " + AbstractMailServer.MAIL_TLS_KEY_STORE_PROP
-							+ " (for every mail server) or " + propertyName(Server.PROPERTY_KEY_STORE_NAME) + " (for this one)");
+							+ " (for every mail server) or " + propertyName(BlockingServer.PROPERTY_KEY_STORE_NAME) + " (for this one)");
 				}
 			}
 		}
