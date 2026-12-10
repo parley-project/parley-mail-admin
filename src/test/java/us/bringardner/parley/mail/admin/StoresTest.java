@@ -150,8 +150,9 @@ public class StoresTest {
 		assertEquals(List.of("users.txt"), Arrays.asList(dir.list()), "no temporary file is left");
 
 		// the user registry rewrites the users file keeping them too
-		UserService u = new UserService(f);
-		u.add("someone", "password1".toCharArray(), null, null);
+		FileRewrite.write(f, "boss , bosspassword , READ|WRITE|ADMIN\n".getBytes(StandardCharsets.UTF_8));
+		UserService u = TestUsers.service(f);
+		u.add(TestUsers.actor(u), "someone", "password1".toCharArray(), null, null);
 		assertEquals(perms, TestFiles.perms(f));
 		PropertiesFile p = new PropertiesFile(file("p.properties"));
 		p.set("a", "b");
@@ -196,7 +197,7 @@ public class StoresTest {
 		assertTrue(ServiceId.POP3.isAffectedBy("store.sharing"));
 		assertTrue(ServiceId.POP3.isAffectedBy("parley.mail.root"));
 		assertTrue(ServiceId.POP3.isAffectedBy("parley.mail.tls.keyStore"));
-		assertFalse(ServiceId.POP3.isAffectedBy("parley.mail.users"), "users are reloaded without a restart");
+		assertFalse(ServiceId.POP3.isAffectedBy("parley.iam.registry.file"), "users are reloaded without a restart");
 		assertFalse(ServiceId.POP3.isAffectedBy("parley.mail.admin.autoStart"));
 	}
 
@@ -292,14 +293,14 @@ public class StoresTest {
 	public void usersFileIsReadByTheServersList(String type) throws Exception {
 		FileSource f = TestFiles.folder(type, tempDir).getChild("users.txt");
 		write(f, "# users\nold , secret , READ\n");
-		UserService u = new UserService(f);
+		UserService u = TestUsers.service(f);
 		u.setDomainCheck(d -> d.equals("a.test"));
 		assertEquals(1, u.list().size());
 		assertFalse(u.get("old").isHashed(), "a plain text password");
 		assertEquals(AuthenticationResult.Status.AUTHENTICATED, u.registry().authenticate(
 				new PasswordCredential("old", "secret".toCharArray(), Requester.withoutAddress("test"))).getStatus(), "a plain text password works");
 
-		u.add("Tony@A.test", "password1".toCharArray(), List.of("read", "WRITE", "ADMIN"), null);
+		u.add(TestUsers.actor(u), "Tony@A.test", "password1".toCharArray(), List.of("read", "WRITE", "ADMIN"), null);
 		UserRecord tony = u.get("tony@a.test");
 		assertEquals("tony@a.test", tony.getName(), "names are kept in lower case");
 		assertEquals("a.test/tony", tony.getMaildrop(), "a domain's user lives in domain/user");
@@ -312,13 +313,13 @@ public class StoresTest {
 		assertEquals(AuthenticationResult.Status.REFUSED, u.registry().authenticate(
 				new PasswordCredential("tony@a.test", "password2".toCharArray(), Requester.withoutAddress("test"))).getStatus());
 
-		assertThrows(IllegalArgumentException.class, () -> u.add("x@b.test", "password1".toCharArray(), null, null), "not a local domain");
-		assertThrows(IllegalArgumentException.class, () -> u.add("bad,name", "password1".toCharArray(), null, null));
-		assertThrows(IllegalArgumentException.class, () -> u.add("short", "pw".toCharArray(), null, null));
-		assertThrows(IllegalArgumentException.class, () -> u.add("x", "password1".toCharArray(), null, "../etc"));
-		assertThrows(IllegalArgumentException.class, () -> u.add("old", "password1".toCharArray(), null, null), "exists");
-		assertThrows(IllegalArgumentException.class, () -> u.delete("tony@a.test"), "the last administrator");
-		assertThrows(IllegalArgumentException.class, () -> u.update("tony@a.test", null, List.of("READ"), null), "the last administrator");
+		assertThrows(IllegalArgumentException.class, () -> u.add(TestUsers.actor(u), "x@b.test", "password1".toCharArray(), null, null), "not a local domain");
+		assertThrows(IllegalArgumentException.class, () -> u.add(TestUsers.actor(u), "bad,name", "password1".toCharArray(), null, null));
+		assertThrows(IllegalArgumentException.class, () -> u.add(TestUsers.actor(u), "short", "pw".toCharArray(), null, null));
+		assertThrows(IllegalArgumentException.class, () -> u.add(TestUsers.actor(u), "x", "password1".toCharArray(), null, "../etc"));
+		assertThrows(IllegalArgumentException.class, () -> u.add(TestUsers.actor(u), "old", "password1".toCharArray(), null, null), "exists");
+		assertThrows(IllegalArgumentException.class, () -> u.delete(TestUsers.actor(u), "tony@a.test"), "the last administrator");
+		assertThrows(IllegalArgumentException.class, () -> u.update(TestUsers.actor(u), "tony@a.test", null, List.of("READ"), null), "the last administrator");
 
 		String text = read(f);
 		assertTrue(text.startsWith("# users\nold , secret , READ\ntony@a.test , {PBKDF2}"), text);
@@ -334,14 +335,14 @@ public class StoresTest {
 				new PasswordCredential("tony@a.test", "password1".toCharArray(), Requester.withoutAddress("test"))).getStatus());
 		assertTrue(registry.supports(ProofCredential.class, StoredCredentialType.SCRAM_SHA_256), "every user can log in with SCRAM");
 
-		u.update("tony@a.test", null, null, "somewhere/else");
+		u.update(TestUsers.actor(u), "tony@a.test", null, null, "somewhere/else");
 		assertEquals("somewhere/else", u.get("tony@a.test").getMaildrop());
-		u.update("tony@a.test", null, null, "");
+		u.update(TestUsers.actor(u), "tony@a.test", null, null, "");
 		assertEquals("a.test/tony", u.get("tony@a.test").getMaildrop(), "empty: the default again");
-		u.update("old", "newpassword".toCharArray(), List.of("READ", "WRITE"), "elsewhere/old");
+		u.update(TestUsers.actor(u), "old", "newpassword".toCharArray(), List.of("READ", "WRITE"), "elsewhere/old");
 		assertEquals("elsewhere/old", u.get("old").getMaildrop());
 		assertTrue(u.get("old").isHashed());
-		u.delete("old");
+		u.delete(TestUsers.actor(u), "old");
 		assertNull(u.get("old"));
 		assertFalse(read(f).contains("old ,"));
 		assertTrue(read(f).startsWith("# users\n"), "comments are kept");

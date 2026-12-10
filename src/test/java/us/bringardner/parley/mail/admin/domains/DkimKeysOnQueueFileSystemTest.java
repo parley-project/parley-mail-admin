@@ -1,5 +1,6 @@
 package us.bringardner.parley.mail.admin.domains;
 
+import us.bringardner.parley.mail.admin.TestUsers;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -51,7 +52,7 @@ public class DkimKeysOnQueueFileSystemTest {
 		settings = s;
 		s.load();
 		s.set("queue.domains", "a.test");
-		DomainService d = new DomainService(s, new UserService(users), new AliasStore(aliases), homeDkim);
+		DomainService d = new DomainService(s, TestUsers.service(users), new AliasStore(aliases), homeDkim);
 
 		DkimEntry e = d.generateDkim("a.test", "s1", "rsa");
 		assertEquals("/mail/.smtp-queue/dkim/a.test-s1.pem", e.keyFile, "in the queue's folder on the store");

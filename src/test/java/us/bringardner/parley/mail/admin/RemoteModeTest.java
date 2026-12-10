@@ -78,7 +78,7 @@ public class RemoteModeTest {
 		// the JMX password in a file, as the parley-servers package keeps it
 		TestFiles.writeBytes(dir().getChild("admin.password"), "s3cret-jmx\n".getBytes(StandardCharsets.UTF_8));
 		String sharedText = "parley.mail.root=" + root + "\n"
-				+ "parley.mail.users=" + dir().getChild("users.txt").getAbsolutePath().replace('\\', '/') + "\n"
+				+ "parley.iam.registry=us.bringardner.parley.net.server.FileUserRegistry\nparley.iam.registry.file=" + dir().getChild("users.txt").getAbsolutePath().replace('\\', '/') + "\n"
 				+ "parley.mail.admin.jmxUrl=" + url + "\n"
 				+ "parley.mail.admin.jmxUser=parleyadmin\n"
 				+ "parley.mail.admin.jmxPasswordFile=" + dir().getChild("admin.password").getAbsolutePath().replace('\\', '/') + "\n";

@@ -1,5 +1,6 @@
 package us.bringardner.parley.mail.admin.server;
 
+import us.bringardner.parley.mail.admin.TestUsers;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertSame;
 
@@ -26,9 +27,9 @@ public class FtpLoginTest {
 
 	private UserRegistry registry() throws Exception {
 		FileSource f = TestFiles.write(TestFiles.local(dir).getChild("users.txt"), "");
-		UserService users = new UserService(f);
-		users.add("boss@a.test", "password-one".toCharArray(), Arrays.asList("admin"), null);
-		users.add("clerk@a.test", "password-two".toCharArray(), Arrays.asList("READ"), null);
+		UserService users = TestUsers.service(f);
+		users.add(TestUsers.actor(users), "boss@a.test", "password-one".toCharArray(), Arrays.asList("admin"), null);
+		users.add(TestUsers.actor(users), "clerk@a.test", "password-two".toCharArray(), Arrays.asList("READ"), null);
 		return users.registry();
 	}
 

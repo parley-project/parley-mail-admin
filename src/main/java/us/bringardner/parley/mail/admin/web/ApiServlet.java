@@ -444,7 +444,7 @@ public class ApiServlet extends HttpServlet {
 			requireAddress(q, q.requiredText("name"), "The user");
 			requireMaildrop(q, q.text("maildrop"));
 			Boolean active = q.bool("active");
-			app.getUsers().add(q.requiredText("name"), required(q.password("password"), "password"), permissions(q.list("permissions")),
+			app.getUsers().add(actor(q), q.requiredText("name"), required(q.password("password"), "password"), permissions(q.list("permissions")),
 					q.text("maildrop"), q.list("groups"), active == null || active);
 			LOG.logInfo(q.user() + " added the user " + q.text("name"));
 			return users(q);
@@ -457,7 +457,7 @@ public class ApiServlet extends HttpServlet {
 			if (Boolean.FALSE.equals(active) && q.param(0).equalsIgnoreCase(q.user())) {
 				throw ApiException.badRequest("You can't turn yourself off");
 			}
-			app.getUsers().update(q.param(0), q.password("password"), perms == null ? null : permissions(perms), q.text("maildrop"),
+			app.getUsers().update(actor(q), q.param(0), q.password("password"), perms == null ? null : permissions(perms), q.text("maildrop"),
 					q.list("groups"), active);
 			LOG.logInfo(q.user() + " changed the user " + q.param(0));
 			return users(q);
@@ -468,7 +468,7 @@ public class ApiServlet extends HttpServlet {
 				throw ApiException.badRequest("You can't delete yourself");
 			}
 			us.bringardner.parley.mail.admin.users.UserRecord gone = app.getUsers().get(q.param(0));
-			app.getUsers().delete(q.param(0));
+			app.getUsers().delete(actor(q), q.param(0));
 			LOG.logInfo(q.user() + " deleted the user " + q.param(0));
 			forgetInAcls(q, gone == null ? q.param(0) : gone.getName());
 			return users(q);
@@ -759,6 +759,11 @@ public class ApiServlet extends HttpServlet {
 		}
 	}
 
+	/** The administrator who is making this request, as the user registry knows them: changes are made on their behalf. */
+	private us.bringardner.parley.iam.ParleyPrincipal actor(Router.Request q) throws IOException {
+		return app.getUsers().principal(q.user());
+	}
+
 	/** Make the first administrator (only while there is none). */
 	private Object setup(Router.Request q) throws IOException {
 		synchronized (this) {
@@ -778,7 +783,7 @@ public class ApiServlet extends HttpServlet {
 				added = true;
 			}
 			try {
-				app.getUsers().add(name, password,
+				app.getUsers().add(null, name, password,
 						Arrays.asList(UserRecord.READ, UserRecord.WRITE, UserRecord.ADMIN), q.text("maildrop"));
 			} catch (RuntimeException e) {
 				if (added) {
@@ -1224,7 +1229,7 @@ public class ApiServlet extends HttpServlet {
 	 * {@code q} (part of the name, any case), from {@code offset}: {total, offset, limit, users}.
 	 * Without it, every user (the list the changes answer with).
 	 */
-	private Object users(Router.Request q) {
+	private Object users(Router.Request q) throws IOException {
 		if (q.query("limit", null) == null) {
 			return userList(scope(q), "*", null);
 		}
@@ -1238,7 +1243,7 @@ public class ApiServlet extends HttpServlet {
 		m.put("offset", offset);
 		m.put("limit", limit);
 		m.put("users", all.subList(offset, Math.min(all.size(), offset + limit)));
-		m.put("editable", app.getUsers().isEditable());
+		m.put("editable", app.getUsers().isEditable(actor(q)));
 		return m;
 	}
 

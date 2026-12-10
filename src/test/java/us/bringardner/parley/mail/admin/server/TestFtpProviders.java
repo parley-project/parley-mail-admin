@@ -30,7 +30,7 @@ import us.bringardner.parley.mail.admin.TestFiles;
 public class TestFtpProviders {
 
 	private static final String[] CLEARED = { "parley.mail.ftp.configFile", "parley.mail.ftp.port", "parley.mail.ftp.requireTls",
-			"parley.mail.ftp.loginPermission", "parley.mail.ftp.root", "parley.mail.users", "parley.mail.root" };
+			"parley.mail.ftp.loginPermission", "parley.mail.ftp.root", "parley.iam.registry", "parley.iam.registry.file", "parley.mail.root" };
 
 	@TempDir
 	Path tempDir;
@@ -96,7 +96,7 @@ public class TestFtpProviders {
 		FileSource mail = dir().getChild("mail");
 		us.bringardner.parley.mail.store.MailLocks.writeStoreSettings(mail, us.bringardner.parley.net.lock.Sharing.OFF);
 		write("users.txt", "boss@a.test , password-one , READ|WRITE|ADMIN", "clerk@a.test , password-two , READ|WRITE");
-		write("ftp.properties", "parley.mail.root=" + mail.getPath(), "parley.mail.users=" + dir().getChild("users.txt").getPath(),
+		write("ftp.properties", "parley.mail.root=" + mail.getPath(), "parley.iam.registry=us.bringardner.parley.net.server.FileUserRegistry\nparley.iam.registry.file=" + dir().getChild("users.txt").getPath(),
 				"parley.mail.ftp.port=" + port, "parley.mail.ftp.requireTls=false", "parley.mail.ftp.loginPermission=admin",
 				"parley.mail.ftp.root=ftp");
 		System.setProperty("parley.mail.ftp.configFile", dir().getChild("ftp.properties").getPath());

@@ -22,6 +22,7 @@ import us.bringardner.parley.iam.AuthenticationResult;
 import us.bringardner.parley.iam.AuthorizationResult;
 import us.bringardner.parley.iam.ParleyPermission;
 import us.bringardner.parley.iam.Requester;
+import us.bringardner.parley.iam.ParleyPrincipal;
 import us.bringardner.parley.iam.UserRegistry;
 import us.bringardner.parley.iam.credential.PasswordCredential;
 import us.bringardner.parley.iam.permission.BasicParleyPermission;
@@ -37,7 +38,6 @@ import us.bringardner.parley.mail.admin.suite.MailSuite;
 import us.bringardner.parley.mail.admin.users.AliasStore;
 import us.bringardner.parley.mail.admin.users.UserService;
 import us.bringardner.parley.mail.server.AbstractMailServer;
-import us.bringardner.parley.net.server.FileUserRegistry;
 import us.bringardner.parley.smtp.queue.MailQueueMXBean;
 import us.bringardner.parley.smtp.queue.QueueHistory;
 import us.bringardner.parley.smtp.queue.QueuedMessageInfo;
@@ -104,15 +104,18 @@ public final class AdminApp extends BaseObject implements AutoCloseable {
 		logInfo("Parley mail admin starting; home " + home.getDirectory().getPath() + ", settings in " + home.getSettingsDirectory().getPath());
 
 		// the pages edit these files, so the servers must read the same ones
-		if (isBlank(settings.get(SettingsCatalog.USERS))) {
-			settings.set(SettingsCatalog.USERS, path(home.defaultUsersFile()));
+		if (isBlank(settings.get(SettingsCatalog.REGISTRY))) {
+			settings.set(SettingsCatalog.REGISTRY, SettingsCatalog.DEFAULT_REGISTRY);
+			if (isBlank(settings.get(SettingsCatalog.REGISTRY_FILE))) {
+				settings.set(SettingsCatalog.REGISTRY_FILE, path(home.defaultUsersFile()));
+			}
 		}
 		// a queue whose settings are made here names the aliases file the Aliases page edits
 		settings.setNewQueueDefaults(java.util.Collections.singletonMap("aliases", path(home.defaultAliasesFile())));
 		applyLogLevels();
 
-		// the users: this application's registry of the users file, which its servers are given a read-only view of
-		users = new UserService(usersFile());
+		// the users: this application's own registry, which its servers are given a read-only view of
+		users = new UserService(this::registry);
 		aliases = new AliasStore(aliasesFile());
 		aliases.load();
 		domains = new DomainService(settings, users, aliases, home.dkimDirectory());
@@ -129,7 +132,6 @@ public final class AdminApp extends BaseObject implements AutoCloseable {
 		suite.setUsers(new us.bringardner.parley.mail.admin.users.ReadOnlyUsers(users::registry));
 		dns = new us.bringardner.parley.mail.admin.dns.DnsAdmin(suite, settings);
 		suite.setServerCreated(this::applyLogLevels);
-		users.addListener(this::usersChanged);
 		settings.addListener(this::settingsChanged);
 
 		timer = Executors.newSingleThreadScheduledExecutor(r -> {
@@ -139,12 +141,12 @@ public final class AdminApp extends BaseObject implements AutoCloseable {
 		});
 		timer.scheduleWithFixedDelay(this::checkFiles, 15, 15, TimeUnit.SECONDS);
 		shareKeyOfPrimary();
-		fillUserRoots();
 	}
 
-	private void fillUserRoots() {
+	/** An administrator who logs in has the authority to give the users that have none their FTP folder */
+	private void fillUserRoots(ParleyPrincipal actor) {
 		try {
-			users.fillUserRoots();
+			users.fillUserRoots(actor);
 		} catch (IOException | RuntimeException e) {
 			logError("Can't give the users their FTP folders: " + e.getMessage(), e);
 		}
@@ -198,9 +200,70 @@ public final class AdminApp extends BaseObject implements AutoCloseable {
 		return isBlank(a) ? home.defaultAliasesFile() : settings.onQueueFileSystem(a);
 	}
 
-	/** The users file the settings name, as the servers resolve it (parley-mail's AbstractMailServer) */
-	private FileSource usersFile() throws IOException {
-		return us.bringardner.parley.mail.admin.server.SuiteStore.fileOf(settings.get(SettingsCatalog.USERS));
+	/** This application's own user registry (made when first needed, from the settings); see {@link #registry()} */
+	private UserRegistry ownRegistry;
+	/** The system properties given to the registry from the settings, and what they were set to */
+	private final java.util.Map<String, String> published = new java.util.HashMap<>();
+
+	/**
+	 * The application's user registry: the class {@code parley.iam.registry} names, made with its no-argument
+	 * constructor and initialized with {@link UserRegistry#initialize()}, so it reads its own settings. The settings
+	 * this application keeps are given to it as system properties unless the environment or the JVM already sets them.
+	 *
+	 * @throws IOException if there is none or it can't be made: the pages say why
+	 */
+	private synchronized UserRegistry registry() throws IOException {
+		if (ownRegistry == null) {
+			publish(SettingsCatalog.REGISTRY);
+			publish(SettingsCatalog.REGISTRY_FILE);
+			String className = settings.get(SettingsCatalog.REGISTRY);
+			if (isBlank(className)) {
+				throw new IOException("No user registry: set " + SettingsCatalog.REGISTRY);
+			}
+			UserRegistry made;
+			try {
+				made = (UserRegistry) Class.forName(className.trim()).getDeclaredConstructor().newInstance();
+			} catch (ReflectiveOperationException | ClassCastException e) {
+				throw new IOException("Can't make the user registry " + className + ": " + e, e);
+			}
+			try {
+				made.initialize();
+			} catch (IOException | RuntimeException e) {
+				try {
+					made.close();
+				} catch (IOException | RuntimeException ignore) {
+					// the first failure is the one to report
+				}
+				throw e instanceof IOException ? (IOException) e : new IOException("Can't start the user registry " + className + ": " + e, e);
+			}
+			ownRegistry = made;
+		}
+		return ownRegistry;
+	}
+
+	private void publish(String name) {
+		String value = settings.get(name);
+		String mine = published.get(name);
+		String now = System.getProperty(name);
+		if (!isBlank(value) && (now == null || now.equals(mine))) {
+			System.setProperty(name, value.trim());
+			published.put(name, value.trim());
+		} else if (isBlank(value) && now != null && now.equals(mine)) {
+			System.clearProperty(name);
+			published.remove(name);
+		}
+	}
+
+	private synchronized void forgetRegistry() {
+		UserRegistry old = ownRegistry;
+		ownRegistry = null;
+		if (old != null) {
+			try {
+				old.close();
+			} catch (IOException | RuntimeException e) {
+				logWarn("Can't close the user registry: " + e.getMessage());
+			}
+		}
 	}
 
 	/**
@@ -220,17 +283,6 @@ public final class AdminApp extends BaseObject implements AutoCloseable {
 	/** What a setting holds to name F: its path (it is on the file system the setting is read on) */
 	private static String path(FileSource f) {
 		return f.getAbsolutePath().replace('\\', '/');
-	}
-
-	/**
-	 * The users file changed (from the Users page or outside): this application's registry reads it now rather
-	 * than at its next check. The servers are given a read-only view of that registry, so they see it as it is.
-	 */
-	private void usersChanged() {
-		FileUserRegistry own = users.ownRegistry();
-		if (own != null) {
-			own.reloadNow();
-		}
 	}
 
 	/** The permission an administrator of the admin pages holds */
@@ -255,7 +307,7 @@ public final class AdminApp extends BaseObject implements AutoCloseable {
 		try {
 			registry = users.registry();
 		} catch (IOException e) {
-			return AuthenticationResult.unavailable("The users file " + users.getFile().getPath() + " can't be read: " + e.getMessage());
+			return AuthenticationResult.unavailable("The users can't be read: " + e.getMessage());
 		}
 		PasswordCredential credential = new PasswordCredential(name, password == null ? new char[0] : password, requester);
 		AuthenticationResult result;
@@ -270,6 +322,7 @@ public final class AdminApp extends BaseObject implements AutoCloseable {
 		AuthorizationResult admin = registry.checkPermission(requester.loggedIn(result), ADMIN_PERMISSION, null);
 		switch (admin.getStatus()) {
 			case ALLOWED:
+				fillUserRoots(result.getPrincipal());
 				return result;
 			case UNAVAILABLE:
 				return AuthenticationResult.unavailable(admin.getReason());
@@ -281,13 +334,6 @@ public final class AdminApp extends BaseObject implements AutoCloseable {
 	/** Read the users and settings files again when they were changed outside this application. */
 	private void checkFiles() {
 		try {
-			if (users.reloadIfChanged()) {
-				logInfo("Read the users file again: it was changed outside this application");
-			}
-		} catch (RuntimeException e) {
-			logWarn("Can't read the users file " + users.getFile().getPath(), e);
-		}
-		try {
 			if (settings.reloadIfChanged()) {
 				logInfo("Read the settings files again: one was changed outside this application");
 			}
@@ -298,8 +344,8 @@ public final class AdminApp extends BaseObject implements AutoCloseable {
 
 	private void settingsChanged(Set<String> changed) {
 		try {
-			if (changed.contains(SettingsCatalog.USERS) && !isBlank(settings.get(SettingsCatalog.USERS))) {
-				users.setFile(usersFile());
+			if (changed.contains(SettingsCatalog.REGISTRY) || changed.contains(SettingsCatalog.REGISTRY_FILE)) {
+				forgetRegistry(); // the next use makes it again from the settings
 			}
 			if (changed.contains(SettingsCatalog.ADMIN_JMX_URL) || changed.contains(SettingsCatalog.ADMIN_JMX_USER)
 					|| changed.contains(SettingsCatalog.ADMIN_JMX_PASSWORD) || changed.contains(SettingsCatalog.ADMIN_JMX_PASSWORD_FILE)) {
@@ -612,6 +658,7 @@ public final class AdminApp extends BaseObject implements AutoCloseable {
 		try {
 			suite.close();
 		} finally {
+			forgetRegistry();
 			timer.shutdownNow();
 			LogBuffer.install(null);
 			logs.close();

@@ -62,7 +62,12 @@ public final class SettingsCatalog {
 
 	public static final String ROOT = "parley.mail.root";
 	public static final String DATA_STORE = us.bringardner.parley.mail.admin.server.SuiteStore.DATA_STORE;
-	public static final String USERS = "parley.mail.users";
+	/** The class of the user registry every server and this application make ({@code parley.iam.registry}) */
+	public static final String REGISTRY = us.bringardner.parley.iam.UserRegistry.PROPERTY_REGISTRY;
+	/** The users file of a file registry ({@code parley.iam.registry.file}) */
+	public static final String REGISTRY_FILE = REGISTRY + ".file";
+	/** The registry a new installation uses: parley-net's file registry */
+	public static final String DEFAULT_REGISTRY = "us.bringardner.parley.net.server.FileUserRegistry";
 	public static final String TLS_KEY_STORE = "parley.mail.tls.keyStore";
 	public static final String TLS_KEY_STORE_PASSWORD = "parley.mail.tls.keyStorePassword";
 	public static final String TLS_KEY_STORE_TYPE = "parley.mail.tls.keyStoreType";
@@ -119,8 +124,10 @@ public final class SettingsCatalog {
 				"Where the mail lives, inside the data store: one directory per user (or per domain/user), the SMTP queue (.smtp-queue) and DMARC report data. Shared by SMTP, IMAP and POP3. A path in the data store, or a filesource: URL; empty: the data store itself. Required unless there is a data store. The store's own settings are on the Store tab.");
 		add(g, DATA_STORE, "Data store", TEXT, "the default (local files)",
 				"Where the servers keep their data: a path on the default file system, or a filesource: URL for any other (a database, SFTP ...), which carries its connection settings; a password in it is a reference (@file:...). The mail root is a path inside it.");
-		add(g, USERS, "Users file", PATH, null,
-				"The users every server uses (parley-net's FileUserRegistry format). The servers read it again when it changes (Users page or not), within the time below.");
+		add(g, REGISTRY, "User registry", TEXT, null,
+				"The class of the user registry every server and this application make: it reads its own settings. A file registry is us.bringardner.parley.net.server.FileUserRegistry.");
+		add(g, REGISTRY_FILE, "Users file", PATH, null,
+				"The users file of a file registry (parley-net's FileUserRegistry format), unless a server has a file of its own (its prefix.file). A file registry reads it again when it changes (Users page or not), within the time below.");
 		add(g, ACL_RELOAD_INTERVAL, "Users file check", DURATION, "15s",
 				"How often the servers look for changes to the users file (30s, 1m); 0: never (a restart reads it).");
 		add(g, "parley.net.acl.maxConcurrentHashes", "Password checks at once", NUMBER, "the number of processors",

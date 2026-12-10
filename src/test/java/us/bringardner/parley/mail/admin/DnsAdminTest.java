@@ -137,7 +137,7 @@ public class DnsAdminTest {
 				+ "parley.dns.recursionAvailable=false\n"
 				+ "parley.dns.tsigKeyFile=admin.key\nparley.dns.updateKeys=parley-admin\n");
 		write(conf.getChild("parley-mail.properties"), "parley.mail.root=" + root + "\n"
-				+ "parley.mail.users=" + dir().getChild("users.txt").getAbsolutePath().replace('\\', '/') + "\n"
+				+ "parley.iam.registry=us.bringardner.parley.net.server.FileUserRegistry\nparley.iam.registry.file=" + dir().getChild("users.txt").getAbsolutePath().replace('\\', '/') + "\n"
 				+ "parley.mail.admin.jmxUrl=" + url + "\nparley.mail.admin.jmxUser=parleyadmin\n"
 				+ "parley.mail.admin.jmxPasswordFile=" + dir().getChild("admin.password").getAbsolutePath().replace('\\', '/') + "\n"
 				+ "parley.mail.admin.primaryDomain=a.test\n"

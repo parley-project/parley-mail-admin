@@ -13,7 +13,8 @@
 parley.mail.root=@HOME@/mail
 
 # Users (name , password-hash , READ|WRITE|ADMIN , maildrop=...); managed on the Users page
-parley.mail.users=@HOME@/users.txt
+parley.iam.registry=us.bringardner.parley.net.server.FileUserRegistry
+parley.iam.registry.file=@HOME@/users.txt
 
 # TLS key store used by every service that has no key store of its own
 #parley.mail.tls.keyStore=@HOME@/tls/keystore.p12

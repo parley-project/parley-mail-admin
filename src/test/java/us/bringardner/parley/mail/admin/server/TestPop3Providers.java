@@ -31,7 +31,7 @@ public class TestPop3Providers {
 
 	/** Settings other tests in this JVM set that would change what these see */
 	private static final String[] CLEARED = { "parley.mail.pop3.authenticationProvider", "parley.mail.pop3.userFile",
-			"parley.mail.pop3.port", "parley.mail.pop3s.port", "parley.mail.pop3.secure", "parley.mail.users", "parley.mail.root",
+			"parley.mail.pop3.port", "parley.mail.pop3s.port", "parley.mail.pop3.secure", "parley.iam.registry", "parley.iam.registry.file", "parley.mail.root",
 			"parley.mail.pop3.configFile", "parley.mail.pop3.keyStoreName", "parley.mail.pop3s.keyStoreName", "parley.mail.tls.keyStore" };
 
 	@TempDir
@@ -94,7 +94,7 @@ public class TestPop3Providers {
 				us.bringardner.parley.net.lock.Sharing.OFF); // made by an administrator
 		write("users.txt", "tony , secret , READ|WRITE");
 		// the server reads the file its configFile setting names, when it starts
-		write("pop3.properties", "parley.mail.root=" + mail.getPath(), "parley.mail.users=" + dir().getChild("users.txt").getPath(),
+		write("pop3.properties", "parley.mail.root=" + mail.getPath(), "parley.iam.registry=us.bringardner.parley.net.server.FileUserRegistry\nparley.iam.registry.file=" + dir().getChild("users.txt").getPath(),
 				"parley.mail.pop3.port=" + port);
 		System.setProperty("parley.mail.pop3.configFile", dir().getChild("pop3.properties").getPath());
 		launcher = new ServerLauncher("Pop3Test", new LaunchSettings(new Properties()), Arrays.asList("pop3", "pop3s"), new ServerContext());

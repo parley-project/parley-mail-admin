@@ -227,7 +227,7 @@ SMTP server's (`parley.mail.smtp.hostname`, `parley.mail.submission.hostname`,
 
 | File | What |
 |---|---|
-| `users.txt` | The users (`parley.mail.users`), in parley-net's FileUserRegistry format; the servers read it again when it changes. |
+| `users.txt` | The users (`parley.iam.registry.file`), in parley-net's FileUserRegistry format; the servers read it again when it changes. |
 | `aliases.txt` | The aliases, when the queue names no other file (its `aliases`). |
 | `logs/parley-mail.log` | This application's log (rotated at `parley.mail.admin.logFileSize`, 5 old files kept). |
 | `dkim/` | DKIM keys made on the Domains page, each with its DNS record. |
@@ -291,11 +291,13 @@ re-adding it).
   server registers (parley-mail's `MailStoreAdminMXBean`; `MailSuite.storeAdmin()` finds it).
 - `settings.SettingsService` edits the settings files; `settings.SettingsCatalog` describes the
   settings the Settings page offers (any other `parley.*` setting can go on its Other tab).
-- `users.UserService` keeps the users in the servers' parley-iam user registry, parley-net's
-  `FileUserRegistry` of `parley.mail.users` (one per launcher, `server.SharedUsers`, used by the pages when the
-  servers run in this process; otherwise one of the pages' own over the same file), with this application's rules
-  (password length, local domains, maildrops, group names, the last administrator). Adding or changing a user is
-  one parley-iam change set, so the file is written once. `users.AliasStore` edits the aliases file.
+- `users.UserService` is a thin layer over the application's parley-iam `UserRegistry`, the class the setting
+  `parley.iam.registry` names (default parley-net's `FileUserRegistry`, reading `parley.iam.registry.file`), made
+  from the settings like the servers' registry. The registry decides who may change what and keeps the last
+  administrator; the service adds this application's rules (password length, local domains, maildrops, group
+  names). A change is one parley-iam change set made as the signed-in administrator, so the file is written once.
+  The first administrator (made by the `setup` endpoint while there is none) is the registry's own bootstrap rule.
+  `users.AliasStore` edits the aliases file.
   Passwords are stored as PBKDF2 hashes with SCRAM-SHA-256 and SCRAM-SHA-1 credentials, so every
   login mechanism works.
 - `FileRewrite` writes a file through a temporary file and a rename, keeping the original's

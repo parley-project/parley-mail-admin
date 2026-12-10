@@ -30,7 +30,7 @@ public class TestImapProviders {
 
 	/** Settings other tests in this JVM set that would change what these see */
 	private static final String[] CLEARED = { "parley.mail.imap.authenticationProvider", "parley.mail.imap.userFile",
-			"parley.mail.imap.port", "parley.mail.imaps.port", "parley.mail.imap.secure", "parley.mail.users", "parley.mail.root",
+			"parley.mail.imap.port", "parley.mail.imaps.port", "parley.mail.imap.secure", "parley.iam.registry", "parley.iam.registry.file", "parley.mail.root",
 			"parley.mail.imap.configFile", "parley.mail.imap.keyStoreName", "parley.mail.imaps.keyStoreName", "parley.mail.tls.keyStore" };
 
 	@TempDir
@@ -92,7 +92,7 @@ public class TestImapProviders {
 				us.bringardner.parley.net.lock.Sharing.OFF); // made by an administrator
 		write("users.txt", "tony , secret , READ|WRITE");
 		// the server reads the file its configFile setting names, when it starts
-		write("imap.properties", "parley.mail.root=" + mail.getPath(), "parley.mail.users=" + dir().getChild("users.txt").getPath(),
+		write("imap.properties", "parley.mail.root=" + mail.getPath(), "parley.iam.registry=us.bringardner.parley.net.server.FileUserRegistry\nparley.iam.registry.file=" + dir().getChild("users.txt").getPath(),
 				"parley.mail.imap.port=" + port);
 		System.setProperty("parley.mail.imap.configFile", dir().getChild("imap.properties").getPath());
 		launcher = new ServerLauncher("ImapTest", new LaunchSettings(new Properties()), Arrays.asList("imap", "imaps"), new ServerContext());

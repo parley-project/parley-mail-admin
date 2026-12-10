@@ -19,7 +19,7 @@ import us.bringardner.parley.iam.UserRegistryUnavailableException;
 /**
  * What the application gives each of its servers: a read-only view of the application's own user
  * registry. A server can authenticate and authorize users, and read their attributes, but it is not
- * given a way to change a user (the view is a {@link UserRegistry}, not a PrincipalManager), and
+ * given a way to change a user (the view is a {@link UserRegistry}, can only be read), and
  * closing it leaves the application's registry alone. The application changes its registry at any time and
  * every call asks it again, so a server sees the change at once, and a change of registry (another users
  * file) too.

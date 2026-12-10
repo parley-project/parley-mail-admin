@@ -2,6 +2,13 @@
 
 ## parley-mail-admin 2.0.0 (unreleased)
 
+### Changed (2026-12-10: the admin gets its user registry from the settings)
+
+- **`parley.iam.registry` and `parley.iam.registry.file` replace `parley.mail.users`**: the class of the user registry (default `FileUserRegistry`)
+  and its users file. The admin makes its registry from them, as the servers do, and the suite's FTP servers make their own.
+- **`UserService` no longer owns users or rules of authority**: it calls the registry (`apply` as the signed-in administrator, `canModify`,
+  `findPrincipals`); the registry keeps the last administrator and accepts the first one. `server.SharedUsers` is no longer used for the pages.
+
 ### Changed (2026-12-03: the admin uses the servers' new settings)
 
 - **`parley.mail.dataStore` replaces `parley.mail.fileSource` and its `.url`, `.user` and `.password`**: a path or a `filesource:` URL that carries

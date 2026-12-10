@@ -42,7 +42,7 @@ import us.bringardner.parley.smtp.queue.MailQueueMXBean;
 public class TestQueueReload {
 
 	private static final String[] CLEARED = { "parley.mail.smtp.configFile", "parley.mail.smtp.port", "parley.mail.submission.port", "parley.mail.submissions.port",
-			"parley.mail.users", "parley.mail.root", "parley.mail.smtp.hostname" };
+			"parley.iam.registry", "parley.iam.registry.file", "parley.mail.root", "parley.mail.smtp.hostname" };
 
 	@TempDir
 	Path tempDir;
@@ -133,7 +133,7 @@ public class TestQueueReload {
 		MailStoreSetup.setUp(mail, "mx.localhost", "localhost");
 		FileSource users = dir().getChild("users.txt");
 		write(users, "tony , secret , READ|WRITE");
-		write(dir().getChild("smtp.properties"), "parley.mail.root=" + mail.getPath(), "parley.mail.users=" + users.getPath(),
+		write(dir().getChild("smtp.properties"), "parley.mail.root=" + mail.getPath(), "parley.iam.registry=us.bringardner.parley.net.server.FileUserRegistry\nparley.iam.registry.file=" + users.getPath(),
 				"parley.mail.smtp.port=" + port, "parley.mail.smtp.hostname=mx.localhost");
 		System.setProperty("parley.mail.smtp.configFile", dir().getChild("smtp.properties").getPath()); // read when the server starts
 		MBeanServer mbs = MBeanServerFactory.newMBeanServer();

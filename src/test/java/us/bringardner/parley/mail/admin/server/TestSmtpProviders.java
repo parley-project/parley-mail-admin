@@ -46,7 +46,7 @@ import us.bringardner.parley.logging.testing.ErrorsExpected;
 public class TestSmtpProviders {
 
 	private static final String[] CLEARED = { "parley.mail.smtp.configFile", "parley.mail.smtp.port", "parley.mail.submission.port", "parley.mail.submissions.port",
-			"parley.mail.smtp.secure", "parley.mail.users", "parley.mail.root", "parley.mail.smtp.domains", "parley.mail.smtp.hostname",
+			"parley.mail.smtp.secure", "parley.iam.registry", "parley.iam.registry.file", "parley.mail.root", "parley.mail.smtp.domains", "parley.mail.smtp.hostname",
 			"parley.mail.smtp.authenticationProvider", "parley.mail.smtp.userFile", "parley.mail.submission.authenticationProvider",
 			"parley.mail.submission.userFile", "parley.mail.tls.keyStore", "parley.mail.submissions.keyStoreName", QueueHistory.HISTORY_PROP,
 			QueueHistory.DIRECTORY_PROP };
@@ -137,7 +137,7 @@ public class TestSmtpProviders {
 		MailStoreSetup.setUp(mail, "localhost", "localhost"); // the administrator
 		write("users.txt", "tony , secret , READ|WRITE");
 		// the servers read the file their configFile setting names, when they start
-		write("smtp.properties", "parley.mail.root=" + mail.getPath(), "parley.mail.users=" + dir().getChild("users.txt").getPath(), "parley.mail.smtp.port=" + smtp, "parley.mail.submission.port=" + submission,
+		write("smtp.properties", "parley.mail.root=" + mail.getPath(), "parley.iam.registry=us.bringardner.parley.net.server.FileUserRegistry\nparley.iam.registry.file=" + dir().getChild("users.txt").getPath(), "parley.mail.smtp.port=" + smtp, "parley.mail.submission.port=" + submission,
 				"parley.mail.smtp.hostname=mx.localhost", "parley.mail.submission.hostname=submit.localhost");
 		System.setProperty("parley.mail.smtp.configFile", dir().getChild("smtp.properties").getPath());
 		ServerContext context = new ServerContext();
@@ -256,10 +256,10 @@ public class TestSmtpProviders {
 		write("own.txt", "jose , other , READ|WRITE");
 		MailStoreSetup.setUp(dir().getChild("mail"), "localhost", "localhost");
 		// the servers read the file their configFile setting names, when they start
-		write("smtp.properties", "parley.mail.root=" + dir().getChild("mail").getPath(), "parley.mail.users=" + dir().getChild("users.txt").getPath(), "parley.mail.smtp.port=" + smtp, "parley.mail.submission.port=" + submission,
+		write("smtp.properties", "parley.mail.root=" + dir().getChild("mail").getPath(), "parley.iam.registry=us.bringardner.parley.net.server.FileUserRegistry\nparley.iam.registry.file=" + dir().getChild("users.txt").getPath(), "parley.mail.smtp.port=" + smtp, "parley.mail.submission.port=" + submission,
 				"parley.mail.smtp.hostname=localhost", "parley.mail.submission.hostname=localhost",
 				"parley.mail.submission.authenticationProvider=us.bringardner.parley.net.server.FileUserRegistry",
-				"parley.mail.submission.userFile=" + dir().getChild("own.txt").getPath());
+				"parley.mail.submission.file=" + dir().getChild("own.txt").getPath());
 		System.setProperty("parley.mail.smtp.configFile", dir().getChild("smtp.properties").getPath());
 		ServerContext context = new ServerContext(javax.management.MBeanServerFactory.newMBeanServer());
 		launcher = new ServerLauncher("SmtpUsersTest", new LaunchSettings(new Properties()), Arrays.asList("smtp", "submission"), context);

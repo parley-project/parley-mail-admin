@@ -84,7 +84,7 @@ public enum ServiceId {
 	 * reads (the mail root, TLS, parley-net and parley-core settings).
 	 */
 	public boolean isAffectedBy(String key) {
-		if (key.startsWith("parley.mail.admin.") || key.equals("parley.mail.users") || key.equals(SERVERS) || key.startsWith(SERVERS + ".")) {
+		if (key.startsWith("parley.mail.admin.") || key.equals("parley.iam.registry") || key.equals("parley.iam.registry.file") || key.equals(SERVERS) || key.startsWith(SERVERS + ".")) {
 			return false; // the admin application's own, applied without a restart, or the launcher's list
 		}
 		if (key.startsWith("store.")) {

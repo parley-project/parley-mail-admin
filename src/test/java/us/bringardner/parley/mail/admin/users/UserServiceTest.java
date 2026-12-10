@@ -1,5 +1,6 @@
 package us.bringardner.parley.mail.admin.users;
 
+import us.bringardner.parley.mail.admin.TestUsers;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -47,10 +48,11 @@ public class UserServiceTest {
 	@Test
 	public void groupLinesSurviveAnEditFromTheUsersPage() throws Exception {
 		FileSource f = file("# users\n"
+				+ "boss@a.test , bosspassword , READ|ADMIN\n"
 				+ "tony@a.test , secret , READ\n"
 				+ "group: support@a.test\n");
-		UserService users = new UserService(f);
-		users.update("tony@a.test", null, Arrays.asList("READ", "WRITE"), null);
+		UserService users = TestUsers.service(f);
+		users.update(TestUsers.actor(users), "tony@a.test", null, Arrays.asList("READ", "WRITE"), null);
 
 		String text = read(f);
 		assertTrue(text.contains("group: support@a.test\n"), text);
@@ -67,11 +69,11 @@ public class UserServiceTest {
 	@Test
 	public void addingAUserIsOneChangeWithItsGroups() throws Exception {
 		FileSource f = file("# users\nboss@a.test , bosspassword , READ|WRITE|ADMIN\ngroup: sales@a.test\n");
-		UserService users = new UserService(f);
+		UserService users = TestUsers.service(f);
 		int[] heard = { 0 };
 		users.addListener(() -> heard[0]++);
 
-		users.add("Ann@A.test", "annpassword".toCharArray(), List.of("READ"), null, List.of("sales@a.test", "$support@a.test"), true);
+		users.add(TestUsers.actor(users), "Ann@A.test", "annpassword".toCharArray(), List.of("READ"), null, List.of("sales@a.test", "$support@a.test"), true);
 		assertEquals(1, heard[0], "one change");
 		UserRecord ann = users.get("ann@a.test");
 		assertEquals("ann@a.test", ann.getName(), "names are kept in lower case");
@@ -83,7 +85,7 @@ public class UserServiceTest {
 		// a step that can't work: nothing is made, not even the user
 		String before = read(f);
 		assertThrows(IllegalArgumentException.class,
-				() -> users.add("carl@a.test", "carlpassword".toCharArray(), List.of("READ"), null, List.of("ann@a.test"), true), "ann is a user");
+				() -> users.add(TestUsers.actor(users), "carl@a.test", "carlpassword".toCharArray(), List.of("READ"), null, List.of("ann@a.test"), true), "ann is a user");
 		assertNull(users.get("carl@a.test"));
 		assertEquals(before, read(f), "the file wasn't written");
 	}
@@ -91,14 +93,14 @@ public class UserServiceTest {
 	/** The application's rule gives each user an FTP folder; the FTP server only reads the attribute */
 	@Test
 	public void eachUserGetsTheFtpFolderTheApplicationsRuleGives() throws Exception {
-		FileSource f = file("# users\nold@a.test , oldpassword , READ\nother@b.test , otherpassword , READ , userRoot=/mine\n");
-		UserService users = new UserService(f);
+		FileSource f = file("# users\nboss@a.test , bosspassword , READ|WRITE|ADMIN\nold@a.test , oldpassword , READ\nother@b.test , otherpassword , READ , userRoot=/mine\n");
+		UserService users = TestUsers.service(f);
 		users.setUserRoots(d -> d.equals("a.test") ? "/" : "/" + d);
 
-		users.add("ann@a.test", "annpassword".toCharArray(), List.of("READ"), null);
-		users.add("bob@b.test", "bobpassword".toCharArray(), List.of("READ"), null);
-		users.add("local", "localpassword".toCharArray(), List.of("READ"), null);
-		assertEquals(1, users.fillUserRoots(), "only old@a.test had none: the others were given theirs when added or already had one");
+		users.add(TestUsers.actor(users), "ann@a.test", "annpassword".toCharArray(), List.of("READ"), null);
+		users.add(TestUsers.actor(users), "bob@b.test", "bobpassword".toCharArray(), List.of("READ"), null);
+		users.add(TestUsers.actor(users), "local", "localpassword".toCharArray(), List.of("READ"), null);
+		assertEquals(2, users.fillUserRoots(TestUsers.actor(users)), "only boss@a.test and old@a.test had none: the others were given theirs when added or already had one");
 
 		FileUserRegistry registry = new FileUserRegistry();
 		try {
@@ -110,7 +112,7 @@ public class UserServiceTest {
 		} finally {
 			registry.close();
 		}
-		assertEquals(0, users.fillUserRoots(), "nothing is given twice");
+		assertEquals(0, users.fillUserRoots(TestUsers.actor(users)), "nothing is given twice");
 		FileUserRegistry again = new FileUserRegistry();
 		try {
 			again.initialize(f);
@@ -122,22 +124,22 @@ public class UserServiceTest {
 
 	@Test
 	public void namesTypedInAnyCaseAreFound() throws Exception {
-		FileSource f = file("tony@a.test , tonypassword , READ\nOld , oldpassword , READ\n");
-		UserService users = new UserService(f);
+		FileSource f = file("boss@a.test , bosspassword , READ|WRITE|ADMIN\ntony@a.test , tonypassword , READ\nOld , oldpassword , READ\n");
+		UserService users = TestUsers.service(f);
 		assertEquals("tony@a.test", users.get("  Tony@A.Test ").getName(), "lower-cased before the lookup");
 		assertEquals("Old", users.get("Old").getName(), "a name kept in another case is found as written");
 		assertNull(users.get("nobody"));
-		users.update("TONY@a.test", null, List.of("READ", "WRITE"), null);
+		users.update(TestUsers.actor(users), "TONY@a.test", null, List.of("READ", "WRITE"), null);
 		assertTrue(users.get("tony@a.test").hasPermission("WRITE"));
 	}
 
 	@Test
 	public void turningAUserOffAndOn() throws Exception {
 		FileSource f = file("boss@a.test , bosspassword , READ|WRITE|ADMIN\n");
-		UserService users = new UserService(f);
-		users.add("ann@a.test", "annpassword".toCharArray(), List.of("READ", "WRITE"), null, List.of("sales@a.test"), true);
+		UserService users = TestUsers.service(f);
+		users.add(TestUsers.actor(users), "ann@a.test", "annpassword".toCharArray(), List.of("READ", "WRITE"), null, List.of("sales@a.test"), true);
 
-		users.update("ann@a.test", null, null, null, null, false);
+		users.update(TestUsers.actor(users), "ann@a.test", null, null, null, null, false);
 		UserRecord ann = users.get("ann@a.test");
 		assertNotNull(ann, "a turned-off user is still listed");
 		assertFalse(ann.isEnabled());
@@ -147,7 +149,7 @@ public class UserServiceTest {
 		assertEquals(AuthenticationResult.Status.REFUSED, login(users, "ann@a.test", "annpassword"), "it can't log in");
 
 		// its groups can be changed without turning it on, and the servers still see it as gone
-		users.update("ann@a.test", null, null, null, List.of("other@a.test"), null);
+		users.update(TestUsers.actor(users), "ann@a.test", null, null, null, List.of("other@a.test"), null);
 		ann = users.get("ann@a.test");
 		assertFalse(ann.isEnabled(), "still off");
 		assertEquals(List.of("other@a.test"), ann.getGroups());
@@ -157,45 +159,45 @@ public class UserServiceTest {
 		assertNotNull(other, "the group was made");
 		assertEquals(0, servers.findMembers(other).size(), "a turned-off user isn't listed as a member");
 
-		users.update("ann@a.test", null, null, null, null, true);
+		users.update(TestUsers.actor(users), "ann@a.test", null, null, null, null, true);
 		ann = users.get("ann@a.test");
 		assertTrue(ann.isEnabled());
 		assertEquals(List.of("other@a.test"), ann.getGroups(), "the groups changed while it was off count now");
 		assertEquals(1, servers.findMembers(servers.findPrincipal("other@a.test")).size());
 		assertEquals(AuthenticationResult.Status.AUTHENTICATED, login(users, "ann@a.test", "annpassword"));
 
-		users.add("carl@a.test", "carlpassword".toCharArray(), List.of("READ"), null, null, false);
+		users.add(TestUsers.actor(users), "carl@a.test", "carlpassword".toCharArray(), List.of("READ"), null, null, false);
 		assertFalse(users.get("carl@a.test").isEnabled(), "added turned off");
 	}
 
 	@Test
 	public void theLastActiveAdministrator() throws Exception {
 		FileSource f = file("boss@a.test , bosspassword , READ|WRITE|ADMIN\n");
-		UserService users = new UserService(f);
+		UserService users = TestUsers.service(f);
 		assertTrue(users.hasAdmin());
-		assertThrows(IllegalArgumentException.class, () -> users.update("boss@a.test", null, null, null, null, false), "can't be turned off");
-		assertThrows(IllegalArgumentException.class, () -> users.update("boss@a.test", null, List.of("READ"), null), "can't lose ADMIN");
-		assertThrows(IllegalArgumentException.class, () -> users.delete("boss@a.test"), "can't be deleted");
+		assertThrows(IllegalArgumentException.class, () -> users.update(TestUsers.actor(users), "boss@a.test", null, null, null, null, false), "can't be turned off");
+		assertThrows(IllegalArgumentException.class, () -> users.update(TestUsers.actor(users), "boss@a.test", null, List.of("READ"), null), "can't lose ADMIN");
+		assertThrows(IllegalArgumentException.class, () -> users.delete(TestUsers.actor(users), "boss@a.test"), "can't be deleted");
 
 		// a second administrator who is turned off doesn't count
-		users.add("deputy@a.test", "deputypassword".toCharArray(), List.of("READ", "ADMIN"), null, null, false);
-		assertThrows(IllegalArgumentException.class, () -> users.update("boss@a.test", null, null, null, null, false));
+		users.add(TestUsers.actor(users), "deputy@a.test", "deputypassword".toCharArray(), List.of("READ", "ADMIN"), null, null, false);
+		assertThrows(IllegalArgumentException.class, () -> users.update(TestUsers.actor(users), "boss@a.test", null, null, null, null, false));
 		// turned on, it does
-		users.update("deputy@a.test", null, null, null, null, true);
-		users.update("boss@a.test", null, null, null, null, false);
+		users.update(TestUsers.actor(users), "deputy@a.test", null, null, null, null, true);
+		users.update(TestUsers.actor(users), "boss@a.test", null, null, null, null, false);
 		assertFalse(users.get("boss@a.test").isEnabled());
-		assertThrows(IllegalArgumentException.class, () -> users.update("deputy@a.test", null, null, null, null, false),
+		assertThrows(IllegalArgumentException.class, () -> users.update(TestUsers.actor(users), "deputy@a.test", null, null, null, null, false),
 				"now the deputy is the last one turned on");
 	}
 
 	@Test
 	public void anEditThatChangesNothingWritesNothing() throws Exception {
 		FileSource f = file("tony@a.test , tonypassword , READ , maildrop=a.test/tony\n");
-		UserService users = new UserService(f);
+		UserService users = TestUsers.service(f);
 		int[] heard = { 0 };
 		users.addListener(() -> heard[0]++);
 		String before = read(f);
-		users.update("tony@a.test", null, List.of("read"), "a.test/tony", List.of(), true);
+		users.update(TestUsers.actor(users), "tony@a.test", null, List.of("read"), "a.test/tony", List.of(), true);
 		assertEquals(before, read(f));
 		assertEquals(0, heard[0]);
 	}
@@ -203,12 +205,12 @@ public class UserServiceTest {
 	@Test
 	public void theApplicationsChecks() throws Exception {
 		FileSource f = file("");
-		UserService users = new UserService(f);
+		UserService users = TestUsers.service(f);
 		users.setDomainCheck(d -> d.equals("a.test"));
-		assertThrows(IllegalArgumentException.class, () -> users.add("x@b.test", "password1".toCharArray(), null, null), "not a local domain");
-		assertThrows(IllegalArgumentException.class, () -> users.add("short@a.test", "pw".toCharArray(), null, null));
-		assertThrows(IllegalArgumentException.class, () -> users.add("x@a.test", "password1".toCharArray(), null, null, List.of("nodomain"), true));
-		assertThrows(IllegalArgumentException.class, () -> users.add("x@a.test", "password1".toCharArray(), null, "../etc"));
+		assertThrows(IllegalArgumentException.class, () -> users.add(TestUsers.actor(users), "x@b.test", "password1".toCharArray(), null, null), "not a local domain");
+		assertThrows(IllegalArgumentException.class, () -> users.add(TestUsers.actor(users), "short@a.test", "pw".toCharArray(), null, null));
+		assertThrows(IllegalArgumentException.class, () -> users.add(TestUsers.actor(users), "x@a.test", "password1".toCharArray(), null, null, List.of("nodomain"), true));
+		assertThrows(IllegalArgumentException.class, () -> users.add(TestUsers.actor(users), "x@a.test", "password1".toCharArray(), null, "../etc"));
 		assertEquals(List.of(), users.list());
 		assertFalse(users.hasAdmin());
 	}
