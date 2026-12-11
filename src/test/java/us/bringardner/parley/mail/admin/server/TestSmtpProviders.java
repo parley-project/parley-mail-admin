@@ -134,8 +134,8 @@ public class TestSmtpProviders {
 		int smtp = freePort();
 		int submission = freePort();
 		FileSource mail = dir().getChild("mail");
-		MailStoreSetup.setUp(mail, "localhost", "localhost"); // the administrator
-		write("users.txt", "tony , secret , READ|WRITE");
+		MailStoreSetup.setUp(mail, "localhost"); // the administrator
+		write("users.txt", "tony , secret , READ|WRITE", "domain: localhost");
 		// the servers read the file their configFile setting names, when they start
 		write("smtp.properties", "parley.mail.root=" + mail.getPath(), "parley.iam.registry=us.bringardner.parley.net.server.FileUserRegistry\nparley.iam.registry.file=" + dir().getChild("users.txt").getPath(), "parley.mail.smtp.port=" + smtp, "parley.mail.submission.port=" + submission,
 				"parley.mail.smtp.hostname=mx.localhost", "parley.mail.submission.hostname=submit.localhost");
@@ -219,7 +219,7 @@ public class TestSmtpProviders {
 	@Test
 	public void aServerWithoutAHostnameIsRefused() throws Exception {
 		FileSource mail = dir().getChild("mail");
-		MailStoreSetup.setUp(mail, "localhost", "localhost");
+		MailStoreSetup.setUp(mail, "localhost");
 		// the servers read the file their configFile setting names, when they start
 		write("smtp.properties", "parley.mail.root=" + mail.getPath(), "parley.mail.smtp.port=" + freePort());
 		System.setProperty("parley.mail.smtp.configFile", dir().getChild("smtp.properties").getPath());
@@ -252,9 +252,9 @@ public class TestSmtpProviders {
 	public void aSubmissionServerWithItsOwnUsersKeepsThem() throws Exception {
 		int smtp = freePort();
 		int submission = freePort();
-		write("users.txt", "tony , secret , READ|WRITE");
+		write("users.txt", "tony , secret , READ|WRITE", "domain: localhost");
 		write("own.txt", "jose , other , READ|WRITE");
-		MailStoreSetup.setUp(dir().getChild("mail"), "localhost", "localhost");
+		MailStoreSetup.setUp(dir().getChild("mail"), "localhost");
 		// the servers read the file their configFile setting names, when they start
 		write("smtp.properties", "parley.mail.root=" + dir().getChild("mail").getPath(), "parley.iam.registry=us.bringardner.parley.net.server.FileUserRegistry\nparley.iam.registry.file=" + dir().getChild("users.txt").getPath(), "parley.mail.smtp.port=" + smtp, "parley.mail.submission.port=" + submission,
 				"parley.mail.smtp.hostname=localhost", "parley.mail.submission.hostname=localhost",

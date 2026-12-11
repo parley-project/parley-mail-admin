@@ -162,7 +162,7 @@ public final class SettingsCatalog {
 		perServer(g, "maxHops", "Most Received fields", NUMBER, "100", "A message with more counts as a loop and is refused.");
 
 		g = group("queue", "Queue", "The SMTP queue's own settings, in queue.properties in its folder: every SMTP server that uses the queue reads them when it starts, so they can't disagree about how mail is delivered. A queue without the file isn't used.");
-		add(g, QUEUE_DOMAINS, "Local domains", LIST, null, "Required. Domains whose mail is delivered here, comma separated. Managed on the Domains page.");
+		add(g, QUEUE_DOMAINS, "Local domains", LIST, null, "No longer read: the local domains are the domains in the user registry, managed on the Domains page. A value here is made into domains once, when this application starts, and then removed.");
 		add(g, QUEUE_ALIASES, "Aliases file", PATH, null, "The aliases (name: member, member ...). Managed on the Aliases page.");
 		add(g, QUEUE_PREFIX + "postmaster", "Postmaster", TEXT, "postmaster", "The user who receives postmaster mail.");
 		add(g, QUEUE_PREFIX + "resolver", "MX resolver", CHOICE, "jdk",

@@ -120,6 +120,15 @@ public final class AdminApp extends BaseObject implements AutoCloseable {
 		aliases.load();
 		domains = new DomainService(settings, users, aliases, home.dkimDirectory());
 		users.setDomainCheck(domains::isLocal);
+		try {
+			// the domains an older version kept in the queue's settings become domains of the user registry, once
+			List<String> imported = domains.importQueueDomains();
+			if (!imported.isEmpty()) {
+				logInfo("Made the queue's domains " + imported + " into domains of the user registry; the queue's domains setting is removed");
+			}
+		} catch (IOException | RuntimeException e) {
+			logError("Can't make the queue's domains into domains of the user registry: " + e.getMessage(), e);
+		}
 		// the FTP server takes the registry as it is: the primary domain's users work in its root, the others in a folder of their domain
 		users.setUserRoots(us.bringardner.parley.mail.admin.users.FtpRoots.rule(
 				() -> settings.get("parley.mail.ftp.primaryRoot"), () -> settings.get("parley.mail.ftp.domainRoot"),

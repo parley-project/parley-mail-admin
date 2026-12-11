@@ -15,7 +15,9 @@ import java.net.Socket;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.util.Arrays;
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Properties;
 
@@ -113,9 +115,22 @@ public class TestQueueReload {
 		}
 	}
 
+	/** The user file the server reads, with the domains as the registry's domains */
+	private FileSource usersFile;
+
+	/** The local domains are the user registry's: the user file holds them, one line each */
+	private void domains(String domains) throws Exception {
+		List<String> lines = new ArrayList<>();
+		lines.add("tony , secret , READ|WRITE");
+		for (String d : domains.split(",")) {
+			lines.add("domain: " + d.trim());
+		}
+		write(usersFile, lines.toArray(new String[0]));
+	}
+
 	private void queueSettings(FileSource queueDir, String domains, String... more) throws Exception {
+		domains(domains);
 		Properties q = MailQueue.readSettings(queueDir);
-		q.setProperty("domains", domains);
 		for (int i = 0; i + 1 < more.length; i += 2) {
 			if (more[i + 1] == null) {
 				q.remove(more[i]);
@@ -130,9 +145,10 @@ public class TestQueueReload {
 	public void aNewDomainItsAliasesAndKeyAreUsedWithoutARestart() throws Exception {
 		int port = freePort();
 		FileSource mail = dir().getChild("mail");
-		MailStoreSetup.setUp(mail, "mx.localhost", "localhost");
+		MailStoreSetup.setUp(mail, "mx.localhost");
 		FileSource users = dir().getChild("users.txt");
-		write(users, "tony , secret , READ|WRITE");
+		usersFile = users;
+		write(users, "tony , secret , READ|WRITE", "domain: localhost");
 		write(dir().getChild("smtp.properties"), "parley.mail.root=" + mail.getPath(), "parley.iam.registry=us.bringardner.parley.net.server.FileUserRegistry\nparley.iam.registry.file=" + users.getPath(),
 				"parley.mail.smtp.port=" + port, "parley.mail.smtp.hostname=mx.localhost");
 		System.setProperty("parley.mail.smtp.configFile", dir().getChild("smtp.properties").getPath()); // read when the server starts

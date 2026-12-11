@@ -2,6 +2,7 @@ package us.bringardner.parley.mail.admin.domains;
 
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.UncheckedIOException;
 import java.net.IDN;
 import java.nio.charset.StandardCharsets;
 import java.security.GeneralSecurityException;
@@ -21,6 +22,11 @@ import java.util.Set;
 import java.util.regex.Pattern;
 
 import us.bringardner.parley.files.FileSource;
+import us.bringardner.parley.iam.ParleyPrincipal;
+import us.bringardner.parley.iam.PrincipalChanges;
+import us.bringardner.parley.iam.UserRegistry;
+import us.bringardner.parley.iam.registry.BasicUserRegistry;
+import us.bringardner.parley.net.server.FileUserRegistry;
 import us.bringardner.parley.mail.admin.FileRewrite;
 import us.bringardner.parley.mail.admin.settings.PropertiesFile;
 import us.bringardner.parley.mail.admin.settings.SettingsCatalog;
@@ -35,8 +41,8 @@ import us.bringardner.parley.smtp.spam.SpamProvider;
 import us.bringardner.parley.smtp.spam.SpamProviders;
 
 /**
- * The local domains ({@code parley.mail.smtp.domains}): adding and removing them, each one's users
- * and aliases, its DKIM signing key ({@code parley.mail.smtp.dkim.keys}) and the DNS records it
+ * The local domains: the domains in the user registry (a domain is a principal of its own kind there).
+ * Adding and removing them, each one's users and aliases, its DKIM signing key ({@code parley.mail.smtp.dkim.keys}) and the DNS records it
  * needs (MX, SPF, DKIM, DMARC).
  */
 public final class DomainService {
@@ -78,19 +84,66 @@ public final class DomainService {
 		this.dkimDir = dkimDir;
 	}
 
-	/** The local domains (A-labels, lower case), in the order of the setting. */
+	/**
+	 * The local domains (A-labels, lower case): the registry's domains, in its order.
+	 *
+	 * @throws UncheckedIOException when the registry can't answer now
+	 */
 	public List<String> list() {
 		Set<String> ret = new LinkedHashSet<>();
-		String v = settings.getEffective(SettingsCatalog.QUEUE_DOMAINS);
-		if (v == null) {
-			return new ArrayList<>(); // none: not taken from the host name
-		}
-		for (String d : v.split(",")) {
-			if (!d.trim().isEmpty()) {
-				ret.add(normalize(d));
+		try {
+			for (ParleyPrincipal p : users.registry().findDomains()) {
+				ret.add(normalize(p.getName()));
 			}
+		} catch (IOException e) {
+			throw new UncheckedIOException(e);
 		}
 		return new ArrayList<>(ret);
+	}
+
+	/**
+	 * Make the domains the queue's old {@code domains} setting names into domains of the user registry,
+	 * once: a domain the registry has is left as it is. The setting is removed after, since the servers
+	 * read the registry and not it. Nothing is done when the setting isn't there, or the registry can't keep a
+	 * domain (a registry of another kind than the file registry here).
+	 *
+	 * @return the domains made
+	 */
+	public List<String> importQueueDomains() throws IOException {
+		String old = settings.getEffective(SettingsCatalog.QUEUE_DOMAINS);
+		List<String> made = new ArrayList<>();
+		if (old == null || old.trim().isEmpty()) {
+			return made;
+		}
+		UserRegistry registry = users.registry();
+		List<String> have = list();
+		PrincipalChanges changes = new PrincipalChanges();
+		for (String d : old.split(",")) {
+			String name = normalize(d);
+			if (!name.isEmpty() && !have.contains(name) && !made.contains(name)) {
+				changes.createDomain(name);
+				made.add(name);
+			}
+		}
+		if (!made.isEmpty()) {
+			applyAsApplication(registry, changes); // no administrator is asking: this application does it
+		}
+		settings.set(SettingsCatalog.QUEUE_DOMAINS, null);
+		return made;
+	}
+
+	/**
+	 * Apply changes on this application's own authority, with no administrator asking: for the registries
+	 * that have a change that is not checked ({@link FileUserRegistry}, {@link BasicUserRegistry}).
+	 */
+	private static void applyAsApplication(UserRegistry registry, PrincipalChanges changes) throws IOException {
+		if (registry instanceof FileUserRegistry) {
+			((FileUserRegistry) registry).apply(changes);
+		} else if (registry instanceof BasicUserRegistry) {
+			((BasicUserRegistry) registry).apply(changes);
+		} else {
+			throw new IOException("The user registry " + registry.getClass().getName() + " can't keep domains");
+		}
 	}
 
 	public boolean isLocal(String domain) {
@@ -116,7 +169,13 @@ public final class DomainService {
 		}
 	}
 
-	public void add(String domain) throws IOException {
+	/**
+	 * Add a local domain: a domain in the user registry.
+	 *
+	 * @param actor the administrator who adds it, or null for the first administrator (the registry decides)
+	 * @throws IllegalStateException when the registry doesn't let the administrator
+	 */
+	public void add(ParleyPrincipal actor, String domain) throws IOException {
 		String d = normalize(domain == null ? "" : domain);
 		if (!DOMAIN.matcher(d).matches() || !d.contains(".") && !d.equals("localhost")) {
 			throw new IllegalArgumentException("'" + domain + "' is not a domain name");
@@ -125,15 +184,30 @@ public final class DomainService {
 		if (list.contains(d)) {
 			throw new IllegalArgumentException(d + " is already a local domain");
 		}
-		list.add(d);
-		settings.set(SettingsCatalog.QUEUE_DOMAINS, String.join(",", list));
+		apply(actor, new PrincipalChanges().createDomain(d));
+	}
+
+	/** Ask the registry, which decides whether the administrator may */
+	private void apply(ParleyPrincipal actor, PrincipalChanges changes) throws IOException {
+		try {
+			if (actor == null && !users.hasAdmin()) {
+				// setting up: there is no administrator to ask yet (the first one's domain is made first), and
+				// the page that sets up is open to whoever comes while there is none
+				applyAsApplication(users.registry(), changes);
+			} else if (!users.registry().apply(actor, changes)) {
+				throw new IllegalStateException(actor == null ? UserService.NOT_ALLOWED
+						: actor.getName() + " may not change the domains: " + UserService.NOT_ALLOWED);
+			}
+		} finally {
+			changes.clear();
+		}
 	}
 
 	/**
 	 * Remove a local domain. Its users and aliases stay (they get no mail until the domain is added
 	 * again); its DKIM key entry is removed (the key file is kept).
 	 */
-	public void remove(String domain) throws IOException {
+	public void remove(ParleyPrincipal actor, String domain) throws IOException {
 		String d = normalize(domain);
 		List<String> list = list();
 		if (!list.remove(d)) {
@@ -142,8 +216,8 @@ public final class DomainService {
 		if (list.isEmpty()) {
 			throw new IllegalArgumentException("The last local domain can't be removed");
 		}
+		apply(actor, new PrincipalChanges().delete(d));
 		Map<String, String> changes = new LinkedHashMap<>();
-		changes.put(SettingsCatalog.QUEUE_DOMAINS, String.join(",", list));
 		List<DkimEntry> keys = dkimEntries();
 		if (keys.removeIf(k -> k.domain.equals(d))) {
 			changes.put(SettingsCatalog.QUEUE_DKIM_KEYS, formatKeys(keys));
@@ -152,7 +226,9 @@ public final class DomainService {
 		if (spam.remove(d) != null) {
 			changes.put(SettingsCatalog.QUEUE_SPAM_DOMAINS, formatSpam(spam));
 		}
-		settings.update(changes);
+		if (!changes.isEmpty()) {
+			settings.update(changes);
+		}
 	}
 
 	/** The value of the spam override of a domain that has none: it follows the global choice. */

@@ -644,7 +644,9 @@ public class WebAppTest {
 			assertFalse(file.exists() && TestFiles.read(file).contains("retry"), f);
 		}
 		// the Domains page and the Aliases page changed it too
-		assertTrue(q.contains("domains=a.test,b.test"), q);
+		assertFalse(q.contains("domains="), "the domains are the user registry's, not the queue's settings (a.test was made into one when the application started): " + q);
+		assertNotNull(domainNamed("a.test"));
+		assertNotNull(domainNamed("b.test"));
 		assertTrue(q.contains("dkim.keys=b.test:sel1:"), q);
 		assertTrue(q.contains("aliases="), "named when the queue's settings changed");
 

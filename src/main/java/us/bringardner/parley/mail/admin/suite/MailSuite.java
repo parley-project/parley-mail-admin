@@ -1341,7 +1341,7 @@ public final class MailSuite extends BaseObject implements AutoCloseable {
 	}
 
 	/** The queue's settings its reload reads again (with the aliases file's contents) */
-	private static final java.util.Set<String> RELOADED = java.util.Set.of("domains", "aliases", "dkim.keys", "dkim.headers", "dkim.shared");
+	private static final java.util.Set<String> RELOADED = java.util.Set.of("aliases", "dkim.keys", "dkim.headers", "dkim.shared");
 
 	/** True if a queue setting (with or without the queue. prefix) is read again by a reload */
 	static boolean reloaded(String key) {
@@ -1359,7 +1359,8 @@ public final class MailSuite extends BaseObject implements AutoCloseable {
 		TreeMap<String, String> relevant = new TreeMap<>();
 		TreeMap<String, String> reloadable = new TreeMap<>();
 		for (Map.Entry<String, String> e : settings.readBy(id.protocol).entrySet()) {
-			if (id.isAffectedBy(e.getKey()) && !settings.isSetByJvm(e.getKey())) {
+			// (the queue's domains setting isn't read any more: the domains are the user registry's)
+			if (id.isAffectedBy(e.getKey()) && !settings.isSetByJvm(e.getKey()) && !SettingsCatalog.QUEUE_DOMAINS.equals(e.getKey())) {
 				(smtp && e.getKey().startsWith(SettingsCatalog.QUEUE_PREFIX) && reloaded(e.getKey()) ? reloadable : relevant).put(e.getKey(),
 						e.getValue().trim());
 			}
@@ -1374,6 +1375,7 @@ public final class MailSuite extends BaseObject implements AutoCloseable {
 				TreeMap<String, String> all = new TreeMap<>(f.getValues());
 				TreeMap<String, String> again = new TreeMap<>();
 				if (f == queueFile) {
+					all.remove("domains"); // not read any more: the domains are the user registry's
 					for (String k : new ArrayList<>(all.keySet())) {
 						if (reloaded(k)) {
 							again.put(k, all.remove(k));

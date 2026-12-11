@@ -42,7 +42,7 @@ public class DkimKeysOnQueueFileSystemTest {
 		FileSource dir = FileSourceFactory.fileProxyFactory.createFileSource(tempDir.toString());
 		TestFiles.write(dir.getChild("parley-mail.properties"), "parley.mail.root=/mail\nparley.mail.dataStore=filesource:/?sourcetype=memory\n");
 		FileSource users = dir.getChild("users.txt");
-		TestFiles.write(users, "");
+		TestFiles.write(users, "domain: a.test\ndomain: b.test\n");
 		FileSource aliases = dir.getChild("aliases.txt");
 		TestFiles.write(aliases, "");
 		FileSource homeDkim = dir.getChild("home-dkim");
@@ -51,7 +51,6 @@ public class DkimKeysOnQueueFileSystemTest {
 		SettingsService s = new SettingsService(dir, new SettingsCatalog());
 		settings = s;
 		s.load();
-		s.set("queue.domains", "a.test");
 		DomainService d = new DomainService(s, TestUsers.service(users), new AliasStore(aliases), homeDkim);
 
 		DkimEntry e = d.generateDkim("a.test", "s1", "rsa");
@@ -70,7 +69,6 @@ public class DkimKeysOnQueueFileSystemTest {
 	}
 
 	private static Object describeWith(SettingsService s, DomainService d, String keys) throws Exception {
-		s.set("queue.domains", "a.test,b.test");
 		s.set("queue.dkim.keys", keys);
 		@SuppressWarnings("unchecked")
 		Map<String, Object> dk = (Map<String, Object>) d.describe("b.test").get("dkim");

@@ -410,12 +410,12 @@ public class ApiServlet extends HttpServlet {
 		// domains
 		r.get("/domains", q -> domains(q));
 		r.post("/domains", q -> {
-			app.getDomains().add(q.requiredText("domain"));
+			app.getDomains().add(actor(q), q.requiredText("domain"));
 			useNow(true);
 			return domains(q);
 		});
 		r.delete("/domains/{domain}", q -> {
-			app.getDomains().remove(q.param(0));
+			app.getDomains().remove(actor(q), q.param(0));
 			useNow(true);
 			return domains(q);
 		});
@@ -779,7 +779,7 @@ public class ApiServlet extends HttpServlet {
 			}
 			boolean added = false;
 			if (at > 0 && !app.getDomains().isLocal(name.substring(at + 1))) {
-				app.getDomains().add(name.substring(at + 1));
+				app.getDomains().add(null, name.substring(at + 1)); // the registry lets the first administrator's domain be made
 				added = true;
 			}
 			try {
@@ -787,7 +787,7 @@ public class ApiServlet extends HttpServlet {
 						Arrays.asList(UserRecord.READ, UserRecord.WRITE, UserRecord.ADMIN), q.text("maildrop"));
 			} catch (RuntimeException e) {
 				if (added) {
-					app.getDomains().remove(name.substring(at + 1)); // as it was
+					app.getDomains().remove(null, name.substring(at + 1)); // as it was
 				}
 				throw e;
 			}

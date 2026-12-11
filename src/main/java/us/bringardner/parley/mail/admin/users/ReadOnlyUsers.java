@@ -91,6 +91,16 @@ public class ReadOnlyUsers implements UserRegistry {
 	}
 
 	@Override
+	public ParleyPrincipal findDomain(String name) throws UserRegistryUnavailableException {
+		return registry().findDomain(name);
+	}
+
+	@Override
+	public Set<ParleyPrincipal> findDomains() throws UserRegistryUnavailableException {
+		return registry().findDomains();
+	}
+
+	@Override
 	public ParleyPrincipal findPrincipal(EntityId id) throws UserRegistryUnavailableException {
 		return registry().findPrincipal(id);
 	}
