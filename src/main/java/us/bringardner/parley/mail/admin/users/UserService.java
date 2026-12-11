@@ -397,8 +397,8 @@ public final class UserService {
 		ParleyPrincipal p = m.findPrincipal(group);
 		if (p == null) {
 			changes.createGroup(group);
-		} else if (!p.isGroup()) {
-			throw new IllegalArgumentException(group + " is a user, not a group");
+		} else if (p.getKind() != UserRegistry.Kind.GROUP) {
+			throw new IllegalArgumentException(group + " is a " + p.getKind().name().toLowerCase(java.util.Locale.ROOT) + ", not a group");
 		}
 		changes.addMember(group, user);
 	}

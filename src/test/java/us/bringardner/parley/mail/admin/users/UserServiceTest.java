@@ -62,7 +62,7 @@ public class UserServiceTest {
 		registry.initialize(f);
 		ParleyPrincipal support = registry.findPrincipal("support@a.test");
 		assertNotNull(support, "the group is still there");
-		assertTrue(support.isGroup());
+		assertEquals(UserRegistry.Kind.GROUP, support.getKind());
 		assertEquals(2, users.get("tony@a.test").getPermissions().size());
 	}
 
