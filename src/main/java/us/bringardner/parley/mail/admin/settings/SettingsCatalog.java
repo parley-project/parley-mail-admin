@@ -163,7 +163,7 @@ public final class SettingsCatalog {
 
 		g = group("queue", "Queue", "The SMTP queue's own settings, in queue.properties in its folder: every SMTP server that uses the queue reads them when it starts, so they can't disagree about how mail is delivered. A queue without the file isn't used.");
 		add(g, QUEUE_DOMAINS, "Local domains", LIST, null, "No longer read: the local domains are the domains in the user registry, managed on the Domains page. A value here is made into domains once, when this application starts, and then removed.");
-		add(g, QUEUE_ALIASES, "Aliases file", PATH, null, "The aliases (name: member, member ...). Managed on the Aliases page.");
+		add(g, QUEUE_ALIASES, "Aliases file", PATH, null, "No longer read: the aliases are attributes of the users and groups in the user registry, managed on the Aliases page. A file named here is moved into the registry once, when this application starts, and then the setting is removed.");
 		add(g, QUEUE_PREFIX + "postmaster", "Postmaster", TEXT, "postmaster", "The user who receives postmaster mail.");
 		add(g, QUEUE_PREFIX + "resolver", "MX resolver", CHOICE, "jdk",
 				"jdk: the JDK's DNS. parley-dns: parley-dns with the DNS servers below, or from the root servers if there are none. parley-dns-iterative: parley-dns from the root servers.",
@@ -189,9 +189,9 @@ public final class SettingsCatalog {
 		add(g, QUEUE_HISTORY_FILE_SOURCE, "SMTP history file system", TEXT, "<mail root's>",
 				"The file system of the history folder, a type id such as FileProxy (local disk). Needs the history folder. Use FileProxy when the mail is in a database.");
 		add(g, QUEUE_HISTORY_DAYS, "Keep SMTP history (days)", NUMBER, "30", "Older history files are deleted; 0 keeps every day.");
-		add(g, QUEUE_DKIM_KEYS, "DKIM keys", LIST, null, "Signing keys, domain:selector:keyfile, comma separated. Made on the Domains page.");
+		add(g, QUEUE_DKIM_KEYS, "DKIM keys", LIST, null, "No longer read: a domain's key is its dkim.selector and dkim.key attributes in the user registry, made on the Domains page. A value here is moved onto the domains once, when this application starts, and then removed.");
 		add(g, QUEUE_DKIM_SHARED, "Shared DKIM key", TEXT, null,
-				"The domain whose key signs mail from every domain without one of its own. Kept as the primary domain while it has a key.");
+				"No longer read: the key of the primary domain signs mail from every domain without one of its own.");
 		add(g, QUEUE_PREFIX + "dkim.headers", "DKIM signed fields", LIST, "From, To, Cc, Subject, Date, Message-ID, MIME and List-* fields", "Fields to sign, comma separated (From is required).");
 		add(g, QUEUE_PREFIX + "arc.seal", "ARC seal", BOOLEAN, "true", "Seal received mail that is forwarded (when a DKIM key fits the seal domain).");
 		add(g, QUEUE_PREFIX + "arc.domain", "ARC domain", TEXT, null, "The d= of our ARC seals; none: no seal.");
@@ -329,7 +329,7 @@ public final class SettingsCatalog {
 				"Where the DNS page sends record changes, when the DNS server doesn't listen on the host of its JMX address.");
 		add(g, ADMIN_PRIMARY_DOMAIN, "Primary domain", TEXT, "the first administrator's domain",
 				"Administrators of this domain manage every domain; an administrator of another domain manages only that domain's users, aliases and DKIM keys, and the queue and history of its mail. "
-						+ "Set when the first administrator is made (or, if empty, from the first administrator in the users file).");
+						+ "It is the primary attribute of the domain in the user registry: set when the first administrator is made (or, if no domain has it, from the first administrator in the users file).");
 		add(g, ADMIN_AUTO_START, "Start services with the application", BOOLEAN, "true",
 				"When the servers run in this application: start the services parley.servers lists (turned on on the Dashboard) when the web application starts.");
 		add(g, ADMIN_LOG_BUFFER, "Log entries kept in memory", NUMBER, "5000", "The Logs page shows these.");

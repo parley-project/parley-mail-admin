@@ -1311,12 +1311,7 @@ public final class MailSuite extends BaseObject implements AutoCloseable {
 		for (PropertiesFile f : assetFiles(id)) {
 			t = Math.max(t, f.lastModified());
 		}
-		try {
-			FileSource aliases = aliasesFile(id);
-			return aliases == null || !aliases.exists() ? t : Math.max(t, aliases.contentLastModified());
-		} catch (IOException e) {
-			return t;
-		}
+		return t;
 	}
 
 	/** The store's and, for an SMTP server, the queue's own settings files (those there are) */
@@ -1331,17 +1326,8 @@ public final class MailSuite extends BaseObject implements AutoCloseable {
 		return ret;
 	}
 
-	/** The aliases file an SMTP server's queue names (where the server reads it), or null */
-	private FileSource aliasesFile(ServiceId id) throws IOException {
-		if (id.protocol != ServiceId.Protocol.SMTP || !queueOf(id).equals(queueOf(ServiceId.SMTP))) {
-			return null;
-		}
-		String a = settings.get(SettingsCatalog.QUEUE_ALIASES);
-		return a == null || a.trim().isEmpty() ? null : settings.onQueueFileSystem(a);
-	}
-
-	/** The queue's settings its reload reads again (with the aliases file's contents) */
-	private static final java.util.Set<String> RELOADED = java.util.Set.of("aliases", "dkim.keys", "dkim.headers", "dkim.shared");
+	/** The queue's settings its reload reads again (the spam filters' and the DKIM headers; aliases and keys are the user registry's) */
+	private static final java.util.Set<String> RELOADED = java.util.Set.of("dkim.headers");
 
 	/** True if a queue setting (with or without the queue. prefix) is read again by a reload */
 	static boolean reloaded(String key) {
@@ -1387,16 +1373,6 @@ public final class MailSuite extends BaseObject implements AutoCloseable {
 				md.update(all.toString().getBytes(StandardCharsets.UTF_8));
 				md.update((byte) 0);
 				md2.update(again.toString().getBytes(StandardCharsets.UTF_8));
-			}
-			try {
-				FileSource aliases = aliasesFile(id);
-				if (aliases != null && aliases.isFile()) {
-					try (java.io.InputStream in = aliases.getInputStream()) {
-						md2.update(in.readAllBytes());
-					}
-				}
-			} catch (IOException e) {
-				md2.update((byte) 1);
 			}
 			return java.util.Base64.getEncoder().encodeToString(md.digest()) + "|" + java.util.Base64.getEncoder().encodeToString(md2.digest());
 		} catch (NoSuchAlgorithmException e) {

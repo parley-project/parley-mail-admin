@@ -113,10 +113,6 @@ public final class AdminHome {
 		return dir.getChild("users.txt");
 	}
 
-	public FileSource defaultAliasesFile() throws IOException {
-		return dir.getChild("aliases.txt");
-	}
-
 	public FileSource defaultMailRoot() throws IOException {
 		return dir.getChild("mail");
 	}
@@ -135,7 +131,7 @@ public final class AdminHome {
 	}
 
 	/**
-	 * Write the shared settings file (in the settings folder), and the users and aliases files of a
+	 * Write the shared settings file (in the settings folder), and the users file of a
 	 * new home, from the templates in this package, unless they exist. {@code @HOME@} in a template
 	 * is replaced by the home directory.
 	 */
@@ -147,7 +143,6 @@ public final class AdminHome {
 		}
 		copyTemplate("parley-mail.properties.template", settingsFile());
 		copyTemplate("users.txt.template", defaultUsersFile());
-		copyTemplate("aliases.txt.template", defaultAliasesFile());
 	}
 
 	private void copyTemplate(String resource, FileSource target) throws IOException {

@@ -25,13 +25,11 @@ import us.bringardner.parley.files.FileSource;
 import us.bringardner.parley.iam.ParleyPrincipal;
 import us.bringardner.parley.iam.PrincipalChanges;
 import us.bringardner.parley.iam.UserRegistry;
-import us.bringardner.parley.iam.registry.BasicUserRegistry;
-import us.bringardner.parley.net.server.FileUserRegistry;
 import us.bringardner.parley.mail.admin.FileRewrite;
 import us.bringardner.parley.mail.admin.settings.PropertiesFile;
 import us.bringardner.parley.mail.admin.settings.SettingsCatalog;
 import us.bringardner.parley.mail.admin.settings.SettingsService;
-import us.bringardner.parley.mail.admin.users.AliasStore;
+import us.bringardner.parley.mail.admin.users.AliasService;
 import us.bringardner.parley.mail.admin.users.UserRecord;
 import us.bringardner.parley.mail.admin.users.UserService;
 import us.bringardner.parley.smtp.dkim.DkimKeys;
@@ -42,7 +40,7 @@ import us.bringardner.parley.smtp.spam.SpamProviders;
 
 /**
  * The local domains: the domains in the user registry (a domain is a principal of its own kind there).
- * Adding and removing them, each one's users and aliases, its DKIM signing key ({@code parley.mail.smtp.dkim.keys}) and the DNS records it
+ * Adding and removing them, each one's users and aliases, its DKIM signing key (the domain's {@code dkim.selector} and {@code dkim.key} attributes) and the DNS records it
  * needs (MX, SPF, DKIM, DMARC).
  */
 public final class DomainService {
@@ -69,7 +67,7 @@ public final class DomainService {
 
 	private final SettingsService settings;
 	private final UserService users;
-	private final AliasStore aliases;
+	private final AliasService aliases;
 	private final FileSource dkimDir;
 
 	/**
@@ -77,7 +75,7 @@ public final class DomainService {
 	 *            home's dkim folder. Otherwise they go in the queue's own dkim folder, on the mail
 	 *            root's file system, where parley-smtp's servers read them (see {@link #keyDirectory()}).
 	 */
-	public DomainService(SettingsService settings, UserService users, AliasStore aliases, FileSource dkimDir) {
+	public DomainService(SettingsService settings, UserService users, AliasService aliases, FileSource dkimDir) {
 		this.settings = settings;
 		this.users = users;
 		this.aliases = aliases;
@@ -126,24 +124,10 @@ public final class DomainService {
 			}
 		}
 		if (!made.isEmpty()) {
-			applyAsApplication(registry, changes); // no administrator is asking: this application does it
+			users.applyAsApplication(changes); // no administrator is asking: this application does it
 		}
 		settings.set(SettingsCatalog.QUEUE_DOMAINS, null);
 		return made;
-	}
-
-	/**
-	 * Apply changes on this application's own authority, with no administrator asking: for the registries
-	 * that have a change that is not checked ({@link FileUserRegistry}, {@link BasicUserRegistry}).
-	 */
-	private static void applyAsApplication(UserRegistry registry, PrincipalChanges changes) throws IOException {
-		if (registry instanceof FileUserRegistry) {
-			((FileUserRegistry) registry).apply(changes);
-		} else if (registry instanceof BasicUserRegistry) {
-			((BasicUserRegistry) registry).apply(changes);
-		} else {
-			throw new IOException("The user registry " + registry.getClass().getName() + " can't keep domains");
-		}
 	}
 
 	public boolean isLocal(String domain) {
@@ -189,23 +173,12 @@ public final class DomainService {
 
 	/** Ask the registry, which decides whether the administrator may */
 	private void apply(ParleyPrincipal actor, PrincipalChanges changes) throws IOException {
-		try {
-			if (actor == null && !users.hasAdmin()) {
-				// setting up: there is no administrator to ask yet (the first one's domain is made first), and
-				// the page that sets up is open to whoever comes while there is none
-				applyAsApplication(users.registry(), changes);
-			} else if (!users.registry().apply(actor, changes)) {
-				throw new IllegalStateException(actor == null ? UserService.NOT_ALLOWED
-						: actor.getName() + " may not change the domains: " + UserService.NOT_ALLOWED);
-			}
-		} finally {
-			changes.clear();
-		}
+		users.applyChanges(actor, changes);
 	}
 
 	/**
 	 * Remove a local domain. Its users and aliases stay (they get no mail until the domain is added
-	 * again); its DKIM key entry is removed (the key file is kept).
+	 * again); its DKIM key goes with it (the key file is kept).
 	 */
 	public void remove(ParleyPrincipal actor, String domain) throws IOException {
 		String d = normalize(domain);
@@ -217,11 +190,8 @@ public final class DomainService {
 			throw new IllegalArgumentException("The last local domain can't be removed");
 		}
 		apply(actor, new PrincipalChanges().delete(d));
+		// its DKIM key and whether it is the primary domain go with it: they are attributes of the domain
 		Map<String, String> changes = new LinkedHashMap<>();
-		List<DkimEntry> keys = dkimEntries();
-		if (keys.removeIf(k -> k.domain.equals(d))) {
-			changes.put(SettingsCatalog.QUEUE_DKIM_KEYS, formatKeys(keys));
-		}
 		Map<String, String> spam = spamOverrides();
 		if (spam.remove(d) != null) {
 			changes.put(SettingsCatalog.QUEUE_SPAM_DOMAINS, formatSpam(spam));
@@ -299,28 +269,29 @@ public final class DomainService {
 		settings.set(SettingsCatalog.QUEUE_SPAM_DOMAINS, formatSpam(overrides));
 	}
 
+	/** The DKIM keys of the domains that have one: the domain's dkim.selector and dkim.key attributes */
 	public List<DkimEntry> dkimEntries() {
 		List<DkimEntry> ret = new ArrayList<>();
-		String v = settings.getEffective(SettingsCatalog.QUEUE_DKIM_KEYS);
-		if (v == null) {
-			return ret;
-		}
-		for (String e : v.split(",")) {
-			String[] p = e.trim().split(":", 3);
-			if (p.length == 3) {
-				ret.add(new DkimEntry(normalize(p[0]), p[1].trim(), p[2].trim()));
+		try {
+			for (ParleyPrincipal p : users.registry().findDomains()) {
+				Object selector = p.getAttribute(DKIM_SELECTOR);
+				Object key = p.getAttribute(DKIM_KEY);
+				if (selector != null && key != null) {
+					ret.add(new DkimEntry(normalize(p.getName()), selector.toString().trim(), key.toString().trim()));
+				}
 			}
+		} catch (IOException e) {
+			throw new UncheckedIOException(e);
 		}
 		return ret;
 	}
 
-	private static String formatKeys(List<DkimEntry> keys) {
-		List<String> parts = new ArrayList<>();
-		for (DkimEntry k : keys) {
-			parts.add(k.format());
-		}
-		return parts.isEmpty() ? null : String.join(",", parts);
-	}
+	/** A domain's DKIM selector (an attribute of the domain; parley-smtp reads it) */
+	public static final String DKIM_SELECTOR = "dkim.selector";
+	/** A domain's DKIM private key file (an attribute of the domain; parley-smtp reads it) */
+	public static final String DKIM_KEY = "dkim.key";
+	/** The attribute of the primary domain: {@code true} */
+	public static final String PRIMARY = "primary";
 
 	public DkimEntry dkimFor(String domain) {
 		String d = normalize(domain);
@@ -333,13 +304,13 @@ public final class DomainService {
 	}
 
 	/**
-	 * Make a DKIM key of a domain's own and put it in the queue's dkim.keys (replacing the domain's
-	 * key there); mail from the domain is signed with it instead of the shared key. The key file goes
+	 * Make a DKIM key of a domain's own and make it the domain's dkim.selector and dkim.key attributes (replacing the domain's
+	 * key); mail from the domain is signed with it instead of the shared key. The key file goes
 	 * in the queue's dkim folder (see {@link #keyDirectory()}), with the TXT record to publish next to it.
 	 *
 	 * @param type "rsa" (2048 bits) or "ed25519"
 	 */
-	public DkimEntry generateDkim(String domain, String selector, String type) throws IOException {
+	public DkimEntry generateDkim(ParleyPrincipal actor, String domain, String selector, String type) throws IOException {
 		String d = normalize(domain);
 		if (!isLocal(d)) {
 			throw new IllegalArgumentException(d + " is not a local domain");
@@ -363,11 +334,10 @@ public final class DomainService {
 		// same group, read the key); a key file made again keeps its permissions and group
 		FileRewrite.write(key, DkimKeys.toPem(pair.getPrivate()).getBytes(StandardCharsets.US_ASCII));
 		FileRewrite.write(dnsFile(key), DkimKeys.dnsRecord(pair.getPublic()).getBytes(StandardCharsets.US_ASCII));
-		List<DkimEntry> keys = dkimEntries();
-		keys.removeIf(k -> k.domain.equals(d));
 		DkimEntry e = new DkimEntry(d, sel, key.getAbsolutePath().replace('\\', '/'));
-		keys.add(e);
-		settings.set(SettingsCatalog.QUEUE_DKIM_KEYS, formatKeys(keys));
+		ParleyPrincipal principal = users.registry().findDomain(d);
+		String name = principal == null ? d : principal.getName();
+		apply(actor, new PrincipalChanges().setAttribute(name, DKIM_SELECTOR, sel).setAttribute(name, DKIM_KEY, e.keyFile));
 		return e;
 	}
 
@@ -415,12 +385,59 @@ public final class DomainService {
 	}
 
 	/**
-	 * The domain whose key signs mail from every local domain without one of its own (the queue's
-	 * dkim.shared, parley-smtp), or null.
+	 * The primary domain, the domain with the {@value #PRIMARY} attribute, or null when none has it.
+	 *
+	 * @throws UncheckedIOException when the registry can't answer now
+	 */
+	public String primaryDomain() {
+		try {
+			for (ParleyPrincipal p : users.registry().findDomains()) {
+				if ("true".equalsIgnoreCase(String.valueOf(p.getAttribute(PRIMARY)))) {
+					return normalize(p.getName());
+				}
+			}
+		} catch (IOException e) {
+			throw new UncheckedIOException(e);
+		}
+		return null;
+	}
+
+	/**
+	 * Make a local domain the primary domain: the one that has the attribute now doesn't, in the same change.
+	 *
+	 * @param actor the administrator, or null while there is none (the first administrator's domain)
+	 */
+	public void setPrimary(ParleyPrincipal actor, String domain) throws IOException {
+		String d = normalize(domain == null ? "" : domain);
+		ParleyPrincipal want = users.registry().findDomain(d);
+		if (want == null) {
+			throw new IllegalArgumentException(d + " is not a local domain");
+		}
+		if (d.equals(primaryDomain())) {
+			return;
+		}
+		PrincipalChanges changes = new PrincipalChanges();
+		for (ParleyPrincipal p : users.registry().findDomains()) {
+			if (!p.getName().equals(want.getName()) && p.getAttribute(PRIMARY) != null) {
+				changes.setAttribute(p.getName(), PRIMARY, null);
+			}
+		}
+		changes.setAttribute(want.getName(), PRIMARY, "true");
+		if (actor == null && users.hasAdmin()) {
+			users.applyAsApplication(changes); // the application's own doing (the first administrator's domain), not an administrator's
+			changes.clear();
+		} else {
+			apply(actor, changes);
+		}
+	}
+
+	/**
+	 * The domain whose key signs mail from every local domain without one of its own (parley-smtp):
+	 * the primary domain while it has a key, else null.
 	 */
 	public String sharedDomain() {
-		String v = settings.getEffective(SettingsCatalog.QUEUE_DKIM_SHARED);
-		return v == null || v.trim().isEmpty() ? null : normalize(v);
+		String p = primaryDomain();
+		return p == null || dkimFor(p) == null ? null : p;
 	}
 
 	/** The shared key's entry, or null when no key is shared or the shared domain has none. */
@@ -430,19 +447,51 @@ public final class DomainService {
 	}
 
 	/**
-	 * Keep the shared key the primary domain's: dkim.shared names the primary domain while it has a
-	 * key, and nothing otherwise. A domain without a key of its own signs with it, and with Parley DNS
-	 * gets its record from the shared zone, so it needs no zone file.
+	 * Move what an older version kept in the queue's settings into the registry, once: the domains' DKIM keys
+	 * ({@code dkim.keys}) become attributes of their domains, and the primary domain
+	 * ({@code parley.mail.admin.primaryDomain}) the primary attribute of its domain (when no domain has it already).
+	 * The settings are removed after, since the servers read the registry and not them; {@code dkim.shared} is
+	 * dropped (the shared key is the primary domain's). A key of a domain the registry doesn't have is left out.
 	 *
-	 * @return true if the setting changed
+	 * @return what was moved, one line each, for the log
 	 */
-	public boolean shareKeyOf(String primary) throws IOException {
-		String want = primary == null || primary.trim().isEmpty() || dkimFor(normalize(primary)) == null ? null : normalize(primary);
-		if (java.util.Objects.equals(want, sharedDomain())) {
-			return false;
+	public List<String> importQueueKeysAndPrimary() throws IOException {
+		List<String> done = new ArrayList<>();
+		String keys = settings.getEffective(SettingsCatalog.QUEUE_DKIM_KEYS);
+		PrincipalChanges changes = new PrincipalChanges();
+		if (keys != null && !keys.trim().isEmpty()) {
+			for (String e : keys.split(",")) {
+				String[] p = e.trim().split(":", 3);
+				if (p.length != 3) {
+					continue;
+				}
+				ParleyPrincipal d = users.registry().findDomain(normalize(p[0]));
+				if (d == null) {
+					done.add("the DKIM key of " + p[0].trim() + " was not kept: it is not a domain of the registry");
+				} else if (d.getAttribute(DKIM_KEY) == null) {
+					changes.setAttribute(d.getName(), DKIM_SELECTOR, p[1].trim()).setAttribute(d.getName(), DKIM_KEY, p[2].trim());
+					done.add("the DKIM key of " + d.getName());
+				}
+			}
 		}
-		settings.set(SettingsCatalog.QUEUE_DKIM_SHARED, want);
-		return true;
+		String primary = settings.getEffective(SettingsCatalog.ADMIN_PRIMARY_DOMAIN);
+		if (primary != null && !primary.trim().isEmpty() && primaryDomain() == null) {
+			ParleyPrincipal d = users.registry().findDomain(normalize(primary));
+			if (d != null) {
+				changes.setAttribute(d.getName(), PRIMARY, "true");
+				done.add("the primary domain " + d.getName());
+			}
+		}
+		if (!changes.isEmpty()) {
+			users.applyAsApplication(changes);
+		}
+		changes.clear();
+		for (String old : new String[] { SettingsCatalog.QUEUE_DKIM_KEYS, SettingsCatalog.QUEUE_DKIM_SHARED, SettingsCatalog.ADMIN_PRIMARY_DOMAIN }) {
+			if (settings.getEffective(old) != null && !settings.getEffective(old).trim().isEmpty()) {
+				settings.set(old, null);
+			}
+		}
+		return done;
 	}
 
 	/** The DKIM TXT record of a domain's key, or null if it can't be worked out. */

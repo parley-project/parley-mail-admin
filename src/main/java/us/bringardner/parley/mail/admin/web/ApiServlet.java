@@ -423,7 +423,7 @@ public class ApiServlet extends HttpServlet {
 			if (!scope(q).allowsDomain(q.param(0))) {
 				throw new ApiException(403, "The domain " + q.param(0) + " isn't yours");
 			}
-			DomainService.DkimEntry key = app.getDomains().generateDkim(q.param(0), q.requiredText("selector"), q.text("type"));
+			DomainService.DkimEntry key = app.getDomains().generateDkim(actor(q), q.param(0), q.requiredText("selector"), q.text("type"));
 			ownKeyRecord(key);
 			useNow(true);
 			return withDns(app.getDomains().describe(q.param(0)), app.getDns().servedZones());
@@ -510,14 +510,13 @@ public class ApiServlet extends HttpServlet {
 		r.get("/aliases", q -> aliases(q));
 		r.put("/aliases/{name}", q -> {
 			requireAddress(q, q.param(0), "The alias");
-			app.getAliases().put(q.param(0), required(q.list("members"), "members"));
-			app.queueNamesAliases();
+			app.getAliases().put(actor(q), q.param(0), required(q.list("members"), "members"));
 			useNow(false);
 			return aliases(q);
 		});
 		r.delete("/aliases/{name}", q -> {
 			requireAddress(q, q.param(0), "The alias");
-			if (!app.getAliases().delete(q.param(0))) {
+			if (!app.getAliases().delete(actor(q), q.param(0))) {
 				throw ApiException.notFound("The alias " + q.param(0));
 			}
 			useNow(false);
@@ -943,7 +942,13 @@ public class ApiServlet extends HttpServlet {
 	private Object settings() {
 		SettingsService s = app.getSettings();
 		SettingsCatalog c = s.getCatalog();
-		Map<String, String> inFile = s.getAll();
+		Map<String, String> inFile = new LinkedHashMap<>(s.getAll());
+		String primary = app.getPrimaryDomain(); // an attribute of the domain in the user registry
+		if (primary == null) {
+			inFile.remove(SettingsCatalog.ADMIN_PRIMARY_DOMAIN);
+		} else {
+			inFile.put(SettingsCatalog.ADMIN_PRIMARY_DOMAIN, primary);
+		}
 		List<Object> groups = new ArrayList<>();
 		Set<String> known = new HashSet<>();
 		for (SettingsCatalog.Group g : c.getGroups()) {
@@ -1149,10 +1154,17 @@ public class ApiServlet extends HttpServlet {
 		}
 		Map<String, String> map = new LinkedHashMap<>();
 		changes.fields().forEachRemaining(e -> map.put(e.getKey(), e.getValue().isNull() ? null : e.getValue().asText()));
+		// the primary domain is an attribute of the domain in the user registry, not a setting
+		String primary = null;
 		if (map.containsKey(SettingsCatalog.ADMIN_PRIMARY_DOMAIN)) {
-			map.put(SettingsCatalog.ADMIN_PRIMARY_DOMAIN, checkPrimaryDomain(map.get(SettingsCatalog.ADMIN_PRIMARY_DOMAIN)));
+			primary = checkPrimaryDomain(map.remove(SettingsCatalog.ADMIN_PRIMARY_DOMAIN));
 		}
 		Set<String> changed = app.getSettings().update(map);
+		if (primary != null && !primary.equals(app.getDomains().primaryDomain())) {
+			app.getDomains().setPrimary(actor(q), primary);
+			changed = new java.util.LinkedHashSet<>(changed);
+			changed.add(SettingsCatalog.ADMIN_PRIMARY_DOMAIN);
+		}
 		LOG.logInfo(q.user() + " changed the settings " + changed);
 		Map<String, Object> m = new LinkedHashMap<>();
 		m.put("changed", changed);
@@ -1326,7 +1338,6 @@ public class ApiServlet extends HttpServlet {
 			list.add(m);
 		}
 		Map<String, Object> m = new LinkedHashMap<>();
-		m.put("file", app.getAliases().getFile().getPath());
 		m.put("aliases", list);
 		m.put("restartNeeded", app.getSuite().isRestartNeeded(ServiceId.SMTP) || app.getSuite().isRestartNeeded(ServiceId.SUBMISSION)
 				|| app.getSuite().isRestartNeeded(ServiceId.SUBMISSIONS));

@@ -602,7 +602,7 @@
 				h('p.muted', (d.primaryDomain
 					? 'Makes the primary domain\'s signing key: it is the shared key, which every domain without a key of its own signs with (with Parley DNS, each gets its record from the shared zone).'
 					: 'Makes a signing key of ' + d.domain + '\'s own: its mail is signed with it instead of the shared key, and its record goes in its own zone, which then has a zone file.')
-					+ ' The key is saved in the admin home\'s dkim folder and put in the DKIM keys setting.'
+					+ ' The key file is saved in the dkim folder, and the domain gets it as its DKIM key in the user registry.'
 					+ (d.dkim && d.dkim.own ? ' It replaces the key with selector ' + d.dkim.selector + ' and mail is signed with it at once: publish the new record first if another DNS provider serves the domain.' : '')),
 				h('div.form', h('label.row', h('span', 'Selector'), sel), h('label.row', h('span', 'Key type'), type))
 			], { okLabel: 'Make key', onOk: () => api('POST', '/domains/' + enc(d.domain) + '/dkim', { selector: sel.value, type: type.value }) });
@@ -1182,7 +1182,7 @@
 	function aliasesPage(root) {
 		const list = h('div');
 		const note = h('div');
-		root.appendChild(h('p.muted', 'An alias with a domain (sales@example.com) is for that domain; one without (postmaster) is for every local domain. Members are users or addresses; a member without @ takes the alias\'s domain. The SMTP services read the aliases when they start.'));
+		root.appendChild(h('p.muted', 'An alias with a domain (sales@example.com) is for that domain; one without (postmaster) is for every local domain. Members are users and groups of the user registry; the alias is kept on each of them, and the SMTP services use a change at once. To send a user\'s mail on to an address outside, give the user a forward attribute.'));
 		root.appendChild(note);
 		const filter = domainSelect('*', true);
 		const search = h('input', { type: 'search', placeholder: 'Search' });

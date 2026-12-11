@@ -2,6 +2,14 @@
 
 ## parley-mail-admin 2.0.0 (unreleased)
 
+### Changed (2026-12-10: aliases, DKIM keys and the primary domain are in the user registry)
+
+- **Aliases are attributes** `alias.<name>=true` of the users and groups that receive the mail (`users.AliasService` replaces `AliasStore`); an alias to
+  an address outside the registry cannot be kept. A `forward` attribute of a user (`;`-separated addresses) sends a copy elsewhere.
+- **A domain's DKIM key is its attributes** `dkim.selector` and `dkim.key` (a file path or `filesource:` URL); the primary domain is the domain
+  with `primary=true`. The queue settings `aliases`, `dkim.keys` and `dkim.shared` and the setting `parley.mail.admin.primaryDomain` are moved onto
+  the registry once at start (the aliases file is left in place) and then removed. Settings > Admin still shows the primary domain.
+
 ### Changed (2026-12-10: the admin gets its user registry from the settings)
 
 - **`parley.iam.registry` and `parley.iam.registry.file` replace `parley.mail.users`**: the class of the user registry (default `FileUserRegistry`)

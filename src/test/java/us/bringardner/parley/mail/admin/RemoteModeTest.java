@@ -73,8 +73,7 @@ public class RemoteModeTest {
 		dir().getChild("mail").getChild(".smtp-queue").mkdirs();
 		// the store's and the queue's own settings, as parley-servers-setup makes them
 		TestFiles.writeBytes(dir().getChild("mail").getChild(".parley-store.properties"), "sharing=host\n".getBytes(StandardCharsets.UTF_8));
-		TestFiles.writeBytes(dir().getChild("mail").getChild(".smtp-queue").getChild("queue.properties"), ("hostname=mx.a.test\naliases="
-				+ dir().getChild("aliases.txt").getAbsolutePath().replace('\\', '/') + "\n").getBytes(StandardCharsets.UTF_8));
+		TestFiles.writeBytes(dir().getChild("mail").getChild(".smtp-queue").getChild("queue.properties"), "hostname=mx.a.test\n".getBytes(StandardCharsets.UTF_8));
 		// the JMX password in a file, as the parley-servers package keeps it
 		TestFiles.writeBytes(dir().getChild("admin.password"), "s3cret-jmx\n".getBytes(StandardCharsets.UTF_8));
 		String sharedText = "parley.mail.root=" + root + "\n"
@@ -91,7 +90,6 @@ public class RemoteModeTest {
 		TestFiles.writeBytes(conf.getChild("smtp-run.properties"), (sharedText + smtp).getBytes(StandardCharsets.UTF_8));
 		TestFiles.writeBytes(conf.getChild("pop3-run.properties"), (sharedText + pop3).getBytes(StandardCharsets.UTF_8));
 		TestFiles.writeBytes(dir().getChild("users.txt"), "# users\ndomain: a.test\n".getBytes(StandardCharsets.UTF_8));
-		TestFiles.writeBytes(dir().getChild("aliases.txt"), "# aliases\n".getBytes(StandardCharsets.UTF_8));
 
 		// the Parley logger every test of this JVM uses (it's chosen once, when the first server logs): the application's
 		AdminApp.installLogger();

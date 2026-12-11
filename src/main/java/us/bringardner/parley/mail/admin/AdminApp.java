@@ -35,7 +35,7 @@ import us.bringardner.parley.mail.admin.log.LogFiles;
 import us.bringardner.parley.mail.admin.settings.SettingsCatalog;
 import us.bringardner.parley.mail.admin.settings.SettingsService;
 import us.bringardner.parley.mail.admin.suite.MailSuite;
-import us.bringardner.parley.mail.admin.users.AliasStore;
+import us.bringardner.parley.mail.admin.users.AliasService;
 import us.bringardner.parley.mail.admin.users.UserService;
 import us.bringardner.parley.mail.server.AbstractMailServer;
 import us.bringardner.parley.smtp.queue.MailQueueMXBean;
@@ -62,7 +62,7 @@ public final class AdminApp extends BaseObject implements AutoCloseable {
 	private final SettingsService settings;
 	private final LogBuffer logs;
 	private final UserService users;
-	private final AliasStore aliases;
+	private final AliasService aliases;
 	private final DomainService domains;
 	private final HistoryStore history;
 	private final LogFiles logFiles;
@@ -110,14 +110,11 @@ public final class AdminApp extends BaseObject implements AutoCloseable {
 				settings.set(SettingsCatalog.REGISTRY_FILE, path(home.defaultUsersFile()));
 			}
 		}
-		// a queue whose settings are made here names the aliases file the Aliases page edits
-		settings.setNewQueueDefaults(java.util.Collections.singletonMap("aliases", path(home.defaultAliasesFile())));
 		applyLogLevels();
 
 		// the users: this application's own registry, which its servers are given a read-only view of
 		users = new UserService(this::registry);
-		aliases = new AliasStore(aliasesFile());
-		aliases.load();
+		aliases = new AliasService(users);
 		domains = new DomainService(settings, users, aliases, home.dkimDirectory());
 		users.setDomainCheck(domains::isLocal);
 		try {
@@ -129,6 +126,7 @@ public final class AdminApp extends BaseObject implements AutoCloseable {
 		} catch (IOException | RuntimeException e) {
 			logError("Can't make the queue's domains into domains of the user registry: " + e.getMessage(), e);
 		}
+		importOldQueueSettings();
 		// the FTP server takes the registry as it is: the primary domain's users work in its root, the others in a folder of their domain
 		users.setUserRoots(us.bringardner.parley.mail.admin.users.FtpRoots.rule(
 				() -> settings.get("parley.mail.ftp.primaryRoot"), () -> settings.get("parley.mail.ftp.domainRoot"),
@@ -149,7 +147,6 @@ public final class AdminApp extends BaseObject implements AutoCloseable {
 			return t;
 		});
 		timer.scheduleWithFixedDelay(this::checkFiles, 15, 15, TimeUnit.SECONDS);
-		shareKeyOfPrimary();
 	}
 
 	/** An administrator who logs in has the authority to give the users that have none their FTP folder */
@@ -162,16 +159,31 @@ public final class AdminApp extends BaseObject implements AutoCloseable {
 	}
 
 	/**
-	 * Keep the shared DKIM key the primary domain's (DomainService.shareKeyOf): every domain without
-	 * a key of its own signs with it.
+	 * What an older version kept in the queue's settings and the aliases file moves into the user registry, once: the
+	 * domains' DKIM keys, the primary domain and the aliases. What can't be moved (an alias's members outside the
+	 * registry) is logged, since the SMTP servers no longer read the file.
 	 */
-	private void shareKeyOfPrimary() {
+	private void importOldQueueSettings() {
 		try {
-			if (settings.getQueueFile() != null && domains.shareKeyOf(getPrimaryDomain())) {
-				logInfo("The shared DKIM key is now " + (domains.sharedDomain() == null ? "none" : domains.sharedDomain() + "'s"));
+			for (String line : domains.importQueueKeysAndPrimary()) {
+				logInfo("Moved " + line + " from the queue's settings into the user registry");
 			}
 		} catch (IOException | RuntimeException e) {
-			logWarn("Can't set the shared DKIM key: " + e.getMessage());
+			logError("Can't move the queue's DKIM keys and the primary domain into the user registry: " + e.getMessage(), e);
+		}
+		try {
+			String file = settings.get(SettingsCatalog.QUEUE_ALIASES);
+			if (!isBlank(file)) {
+				AliasService.Imported r = aliases.importFile(settings.onQueueFileSystem(file));
+				logInfo("Moved " + r.moved.size() + " aliases from " + file + " into the user registry (the file is left as it is)");
+				for (java.util.Map.Entry<String, java.util.List<String>> e : r.skipped.entrySet()) {
+					logWarn("The alias " + e.getKey() + " lost " + e.getValue() + ": not users or groups of the registry; "
+							+ "give the user a forward attribute to send mail on to an address outside");
+				}
+				settings.set(SettingsCatalog.QUEUE_ALIASES, null);
+			}
+		} catch (IOException | RuntimeException e) {
+			logError("Can't move the aliases into the user registry: " + e.getMessage(), e);
 		}
 	}
 
@@ -198,15 +210,6 @@ public final class AdminApp extends BaseObject implements AutoCloseable {
 			}
 		}
 		return app;
-	}
-
-	/**
-	 * The aliases file the queue names (where the SMTP servers read it: on the mail root's file
-	 * system), else the one in the admin home (a new queue's)
-	 */
-	private FileSource aliasesFile() throws IOException {
-		String a = settings.get(SettingsCatalog.QUEUE_ALIASES);
-		return isBlank(a) ? home.defaultAliasesFile() : settings.onQueueFileSystem(a);
 	}
 
 	/** This application's own user registry (made when first needed, from the settings); see {@link #registry()} */
@@ -272,16 +275,6 @@ public final class AdminApp extends BaseObject implements AutoCloseable {
 			} catch (IOException | RuntimeException e) {
 				logWarn("Can't close the user registry: " + e.getMessage());
 			}
-		}
-	}
-
-	/**
-	 * Make the queue name the aliases file the Aliases page edits, when it names none (so the SMTP
-	 * servers read the aliases made here).
-	 */
-	public void queueNamesAliases() throws IOException {
-		if (isBlank(settings.get(SettingsCatalog.QUEUE_ALIASES)) && settings.getQueueFile() != null) {
-			settings.set(SettingsCatalog.QUEUE_ALIASES, path(aliases.getFile()));
 		}
 	}
 
@@ -360,17 +353,6 @@ public final class AdminApp extends BaseObject implements AutoCloseable {
 					|| changed.contains(SettingsCatalog.ADMIN_JMX_PASSWORD) || changed.contains(SettingsCatalog.ADMIN_JMX_PASSWORD_FILE)) {
 				suite.connect(); // to the launchers named now (or the servers of this application)
 			}
-			if (changed.contains(SettingsCatalog.QUEUE_ALIASES) || changed.contains(SettingsCatalog.ROOT) || changed.contains(SettingsCatalog.DATA_STORE)
-					|| changed.contains(SettingsCatalog.SMTP_QUEUE)) {
-				FileSource f = aliasesFile();
-				if (!f.equals(aliases.getFile())) {
-					aliases.setFile(f);
-				}
-			}
-			if (changed.contains(SettingsCatalog.ADMIN_PRIMARY_DOMAIN) || changed.contains(SettingsCatalog.QUEUE_DKIM_KEYS)
-					|| changed.contains(SettingsCatalog.QUEUE_DKIM_SHARED) || changed.contains(SettingsCatalog.QUEUE_DOMAINS)) {
-				shareKeyOfPrimary();
-			}
 			if (changed.contains(SettingsCatalog.ADMIN_LOG_BUFFER)) {
 				logs.setCapacity((int) settings.getLong(SettingsCatalog.ADMIN_LOG_BUFFER, 5000));
 			}
@@ -380,7 +362,7 @@ public final class AdminApp extends BaseObject implements AutoCloseable {
 					break;
 				}
 			}
-		} catch (IOException | RuntimeException e) {
+		} catch (RuntimeException e) {
 			logError("Can't apply the changed settings " + changed, e);
 		}
 	}
@@ -565,14 +547,19 @@ public final class AdminApp extends BaseObject implements AutoCloseable {
 	}
 
 	/**
-	 * The primary domain: the setting, or, when it is empty, the domain of the first administrator
-	 * in the users file, which is then recorded in the setting (once, so it stays the same when
-	 * administrators are added or removed). Null if there is neither.
+	 * The primary domain: the domain of the user registry that has the primary attribute, or, when none has it, the
+	 * domain of the first administrator in the users file, which is then made the primary domain (once, so it stays
+	 * the same when administrators are added or removed). Null if there is neither.
 	 */
 	public synchronized String getPrimaryDomain() {
-		String d = settings.get(SettingsCatalog.ADMIN_PRIMARY_DOMAIN);
-		if (!isBlank(d)) {
-			return d.trim().toLowerCase(java.util.Locale.ROOT);
+		try {
+			String d = domains.primaryDomain();
+			if (d != null) {
+				return d;
+			}
+		} catch (RuntimeException e) {
+			logWarn("Can't read the primary domain: " + e.getMessage());
+			return null;
 		}
 		for (us.bringardner.parley.mail.admin.users.UserRecord u : users.list()) {
 			if (u.hasPermission(us.bringardner.parley.mail.admin.users.UserRecord.ADMIN) && u.getDomain() != null && !u.getDomain().isEmpty()) {
@@ -583,12 +570,12 @@ public final class AdminApp extends BaseObject implements AutoCloseable {
 		return null;
 	}
 
-	/** Record the primary domain (when the first administrator is made). */
+	/** Make a local domain the primary domain, on this application's own authority (when the first administrator is made). */
 	public synchronized void setPrimaryDomain(String domain) {
 		try {
-			settings.set(SettingsCatalog.ADMIN_PRIMARY_DOMAIN, domain); // the shared DKIM key follows (settingsChanged)
+			domains.setPrimary(null, domain);
 			logInfo("The primary domain is " + domain + ": its administrators manage every domain");
-		} catch (IOException e) {
+		} catch (IOException | RuntimeException e) {
 			logWarn("Can't record the primary domain " + domain + ": " + e.getMessage());
 		}
 	}
@@ -602,7 +589,7 @@ public final class AdminApp extends BaseObject implements AutoCloseable {
 		return users;
 	}
 
-	public AliasStore getAliases() {
+	public AliasService getAliases() {
 		return aliases;
 	}
 

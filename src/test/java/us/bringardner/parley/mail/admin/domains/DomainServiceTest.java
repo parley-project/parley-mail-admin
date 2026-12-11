@@ -21,7 +21,7 @@ import us.bringardner.parley.mail.admin.TestFiles;
 import us.bringardner.parley.mail.admin.TestUsers;
 import us.bringardner.parley.mail.admin.settings.SettingsCatalog;
 import us.bringardner.parley.mail.admin.settings.SettingsService;
-import us.bringardner.parley.mail.admin.users.AliasStore;
+import us.bringardner.parley.mail.admin.users.AliasService;
 import us.bringardner.parley.mail.admin.users.UserService;
 
 /** The local domains are the domains in the user registry */
@@ -45,13 +45,12 @@ public class DomainServiceTest {
 		TestFiles.write(dir.getChild("parley-mail.properties"), "parley.mail.root=/mail\nparley.mail.dataStore=filesource:/?sourcetype=memory\n");
 		usersFile = dir.getChild("users.txt");
 		TestFiles.write(usersFile, users);
-		FileSource aliases = dir.getChild("aliases.txt");
-		TestFiles.write(aliases, "");
 		FileSource homeDkim = dir.getChild("home-dkim");
 		homeDkim.mkdirs();
 		settings = new SettingsService(dir, new SettingsCatalog());
 		settings.load();
-		return new DomainService(settings, TestUsers.service(usersFile), new AliasStore(aliases), homeDkim);
+		UserService us = TestUsers.service(usersFile);
+		return new DomainService(settings, us, new AliasService(us), homeDkim);
 	}
 
 	@Test
@@ -117,5 +116,60 @@ public class DomainServiceTest {
 		DomainService d = service("domain: a.test\n");
 		assertEquals(List.of(), d.importQueueDomains());
 		assertEquals(List.of("a.test"), d.list());
+	}
+
+	@Test
+	public void theDkimKeyIsTheDomainsAttributesAndGoesWithIt() throws Exception {
+		DomainService d = service("root , pw , ADMIN\ndomain: a.test\ndomain: b.test\n");
+		UserService users = TestUsers.service(usersFile);
+		ParleyPrincipal root = TestUsers.actor(users);
+		DomainService.DkimEntry e = d.generateDkim(root, "a.test", "s1", "rsa");
+		assertEquals("s1", e.selector);
+		String text = TestFiles.read(usersFile);
+		assertTrue(text.contains("domain: a.test") && text.contains("dkim.selector=s1") && text.contains("dkim.key="), text);
+		assertNotNull(d.dkimFor("a.test"));
+		assertNull(d.dkimFor("b.test"));
+		d.remove(root, "a.test");
+		assertNull(d.dkimFor("a.test"), "a removed domain's key goes with it");
+		assertFalse(TestFiles.read(usersFile).contains("dkim."));
+	}
+
+	@Test
+	public void thePrimaryDomainIsOneDomainsAttribute() throws Exception {
+		DomainService d = service("root , pw , ADMIN\ndomain: a.test\ndomain: b.test\n");
+		UserService users = TestUsers.service(usersFile);
+		ParleyPrincipal root = TestUsers.actor(users);
+		assertNull(d.primaryDomain());
+		d.setPrimary(root, "a.test");
+		assertEquals("a.test", d.primaryDomain());
+		d.setPrimary(root, "B.test");
+		assertEquals("b.test", d.primaryDomain(), "the first one gave it up in the same change");
+		String text = TestFiles.read(usersFile);
+		assertEquals(1, text.split("primary=true", -1).length - 1, text);
+		assertThrows(IllegalArgumentException.class, () -> d.setPrimary(root, "c.test"));
+		// the shared key is the primary domain's, once it has one
+		assertNull(d.sharedDomain());
+		d.generateDkim(root, "b.test", "s2", "rsa");
+		assertEquals("b.test", d.sharedDomain());
+		d.setPrimary(root, "a.test");
+		assertNull(d.sharedDomain(), "a.test has no key");
+	}
+
+	@Test
+	public void theQueuesOldKeysAndPrimaryDomainMoveOntoTheDomainsOnce() throws Exception {
+		DomainService d = service("root , pw , ADMIN\ndomain: a.test\ndomain: b.test\n");
+		settings.set(SettingsCatalog.QUEUE_DKIM_KEYS, "a.test:s1:/keys/a.pem,gone.test:s2:/keys/g.pem");
+		settings.set(SettingsCatalog.QUEUE_DKIM_SHARED, "a.test");
+		settings.set(SettingsCatalog.ADMIN_PRIMARY_DOMAIN, "a.test");
+		List<String> done = d.importQueueKeysAndPrimary();
+		assertEquals(3, done.size(), done.toString());
+		assertEquals("s1", d.dkimFor("a.test").selector);
+		assertEquals("/keys/a.pem", d.dkimFor("a.test").keyFile);
+		assertEquals("a.test", d.primaryDomain());
+		assertEquals("a.test", d.sharedDomain());
+		assertNull(settings.getEffective(SettingsCatalog.QUEUE_DKIM_KEYS), "the settings are gone");
+		assertNull(settings.getEffective(SettingsCatalog.QUEUE_DKIM_SHARED));
+		assertNull(settings.getEffective(SettingsCatalog.ADMIN_PRIMARY_DOMAIN));
+		assertEquals(List.of(), d.importQueueKeysAndPrimary(), "nothing is left to move");
 	}
 }

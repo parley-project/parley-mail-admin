@@ -156,46 +156,32 @@ public class TestQueueReload {
 		launcher = new ServerLauncher("SmtpReload", new LaunchSettings(new Properties()), Arrays.asList("smtp"), new ServerContext(mbs));
 		launcher.init();
 		launcher.startAll();
-		FileSource queueDir = mail.getChild(SmtpServer.QUEUE_DIRECTORY);
 		MailQueueMXBean bean = JMX.newMXBeanProxy(mbs, new ObjectName("us.bringardner.parley:type=MailQueue,name=smtp"), MailQueueMXBean.class);
 
 		assertTrue(rcpt(port, "tony@localhost").startsWith("250"));
 		assertTrue(rcpt(port, "boss@new.example").startsWith("5"), "not a local domain yet");
 
-		// the administrator adds the domain, an alias and a DKIM key
-		FileSource aliases = dir().getChild("aliases");
-		write(aliases, "# aliases", "boss@new.example: tony");
+		// the administrator adds the domain, an alias and a DKIM key: all in the user registry
 		FileSource key = dir().getChild("new.example.pem");
 		TestFiles.writeBytes(key, DkimKeys.toPem(DkimKeys.generate("rsa").getPrivate()).getBytes(StandardCharsets.US_ASCII));
-		queueSettings(queueDir, "localhost, new.example", "aliases", aliases.getPath(), "dkim.keys", "new.example:s1:" + key.getPath());
+		String keyed = "domain: new.example , dkim.selector=s1|dkim.key=" + key.getPath() + "|primary=true";
+		write(users, "tony , secret , READ|WRITE , alias.boss@new.example=true", "domain: localhost", keyed);
 		assertTrue(rcpt(port, "boss@new.example").startsWith("5"), "not before the reload");
 
 		String used = bean.reload();
-		assertTrue(used.contains("domains [localhost, new.example]") && used.contains("1 aliases") && used.contains("DKIM keys for [new.example]"), used);
+		assertTrue(used.contains("domains [localhost, new.example]") && used.contains("DKIM keys for [new.example]") && used.contains("shared key new.example"), used);
 		assertTrue(rcpt(port, "boss@new.example").startsWith("250"), "the alias of the new domain");
 		assertTrue(rcpt(port, "tony@localhost").startsWith("250"), "the other domain still");
 
-		// settings that can't be read: an error, and nothing changes
-		queueSettings(queueDir, "localhost", "aliases", dir().getChild("missing").getPath());
+		// a key that can't be read: an error, and nothing changes
+		write(users, "tony , secret , READ|WRITE , alias.boss@new.example=true", "domain: localhost",
+				"domain: new.example , dkim.selector=s1|dkim.key=" + dir().getChild("nokey.pem").getPath());
 		IOException e = assertThrows(IOException.class, () -> bean.reload());
-		assertTrue(e.getMessage().contains("aliases"), e.getMessage());
-		assertTrue(rcpt(port, "boss@new.example").startsWith("250"), "the domain read before is still used");
-		queueSettings(queueDir, "localhost", "aliases", aliases.getPath(), "dkim.keys", "new.example:s1:" + dir().getChild("nokey.pem").getPath());
-		e = assertThrows(IOException.class, () -> bean.reload());
 		assertTrue(e.getMessage().contains("DKIM"), e.getMessage());
 		assertTrue(rcpt(port, "boss@new.example").startsWith("250"), "the aliases read before are still used");
 
-		// a shared key: named in the reload's answer; one whose domain has no key is refused
-		queueSettings(queueDir, "localhost, new.example", "aliases", aliases.getPath(), "dkim.keys", "new.example:s1:" + key.getPath(),
-				"dkim.shared", "new.example");
-		used = bean.reload();
-		assertTrue(used.contains("shared key new.example"), used);
-		queueSettings(queueDir, "localhost, new.example", "dkim.shared", "localhost");
-		e = assertThrows(IOException.class, () -> bean.reload());
-		assertTrue(e.getMessage().contains("shared DKIM key"), e.getMessage());
-
 		// the domain and its key taken out
-		queueSettings(queueDir, "localhost", "dkim.keys", null, "dkim.shared", null);
+		write(users, "tony , secret , READ|WRITE", "domain: localhost");
 		used = bean.reload();
 		assertTrue(used.contains("domains [localhost]") && used.contains("DKIM keys for []"), used);
 		assertTrue(rcpt(port, "boss@new.example").startsWith("5"), "no longer a local domain");

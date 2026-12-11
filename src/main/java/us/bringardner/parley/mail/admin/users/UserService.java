@@ -417,6 +417,41 @@ public final class UserService {
 		}
 	}
 
+	/**
+	 * Apply changes of the registry's principals (a domain's attributes, an alias) on behalf of an administrator,
+	 * which the registry decides; with no actor and no administrator yet (setting up) on this application's own authority.
+	 * The changes are wiped after.
+	 *
+	 * @throws IllegalStateException when the registry doesn't let the administrator
+	 */
+	public void applyChanges(ParleyPrincipal actor, PrincipalChanges changes) throws IOException {
+		try {
+			if (actor == null && !hasAdmin()) {
+				applyAsApplication(changes);
+			} else if (!registry().apply(actor, changes)) {
+				throw new IllegalStateException(actor == null ? NOT_ALLOWED
+						: actor.getName() + " may not change the registry: " + NOT_ALLOWED);
+			}
+		} finally {
+			changes.clear();
+		}
+	}
+
+	/**
+	 * Apply changes on this application's own authority, with no administrator asking (importing old settings): for the
+	 * registries that have a change that is not checked ({@code FileUserRegistry}, {@code BasicUserRegistry}).
+	 */
+	public void applyAsApplication(PrincipalChanges changes) throws IOException {
+		UserRegistry registry = registry();
+		if (registry instanceof us.bringardner.parley.net.server.FileUserRegistry) {
+			((us.bringardner.parley.net.server.FileUserRegistry) registry).apply(changes);
+		} else if (registry instanceof us.bringardner.parley.iam.registry.BasicUserRegistry) {
+			((us.bringardner.parley.iam.registry.BasicUserRegistry) registry).apply(changes);
+		} else {
+			throw new IOException("The user registry " + registry.getClass().getName() + " can't keep this");
+		}
+	}
+
 	private static ParleyPermission permission(String name) {
 		return new BasicParleyPermission(name, null);
 	}

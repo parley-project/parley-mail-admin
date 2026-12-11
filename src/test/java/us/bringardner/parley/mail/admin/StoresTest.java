@@ -33,7 +33,7 @@ import us.bringardner.parley.mail.admin.settings.PropertiesFile;
 import us.bringardner.parley.mail.admin.settings.SettingsCatalog;
 import us.bringardner.parley.mail.admin.settings.SettingsService;
 import us.bringardner.parley.mail.admin.suite.ServiceId;
-import us.bringardner.parley.mail.admin.users.AliasStore;
+import us.bringardner.parley.mail.admin.users.AliasService;
 import us.bringardner.parley.mail.admin.users.UserRecord;
 import us.bringardner.parley.mail.admin.users.UserService;
 import us.bringardner.parley.net.server.FileUserRegistry;
@@ -351,19 +351,24 @@ public class StoresTest {
 	@ParameterizedTest
 	@ValueSource(strings = { TestFiles.LOCAL, TestFiles.MEMORY })
 	public void aliases(String type) throws Exception {
-		FileSource f = TestFiles.folder(type, tempDir).getChild("aliases.txt");
-		write(f, "# aliases\npostmaster: tony\nsales: a\nsales: b # two lines\n");
-		AliasStore a = new AliasStore(f);
-		a.load();
+		FileSource f = TestFiles.folder(type, tempDir).getChild("users.txt");
+		write(f, "# users\nroot , pw , ADMIN\ntony , pw , READ\njose , pw , READ\n");
+		UserService u = TestUsers.service(f);
+		AliasService a = new AliasService(u);
+		ParleyPrincipal root = TestUsers.actor(u);
+		assertTrue(a.list().isEmpty());
+		a.put(root, "Sales@A.test", List.of("tony", " jose "));
 		Map<String, List<String>> list = a.list();
-		assertEquals(List.of("a", "b"), list.get("sales"));
-		a.put("Sales@A.test", List.of("tony@a.test", " jose@example.org "));
-		a.put("sales", List.of("c"));
-		assertEquals("# aliases\npostmaster: tony\nsales: c\nsales@a.test: tony@a.test, jose@example.org\n", read(f));
-		assertTrue(a.delete("postmaster"));
-		assertFalse(a.delete("postmaster"));
-		assertThrows(IllegalArgumentException.class, () -> a.put("x", List.of()));
-		assertThrows(IllegalArgumentException.class, () -> a.put("x y", List.of("a")));
+		assertEquals(java.util.Set.of("tony", "jose"), new java.util.HashSet<>(list.get("sales@a.test")));
+		assertTrue(read(f).contains("alias.sales@a.test=true"), read(f));
+		a.put(root, "sales@a.test", List.of("jose"));
+		assertEquals(List.of("jose"), a.list().get("sales@a.test"), "tony no longer has it");
+		assertTrue(a.delete(root, "sales@a.test"));
+		assertFalse(a.delete(root, "sales@a.test"));
+		assertFalse(read(f).contains("alias."));
+		assertThrows(IllegalArgumentException.class, () -> a.put(root, "x", List.of()));
+		assertThrows(IllegalArgumentException.class, () -> a.put(root, "x y", List.of("tony")));
+		assertThrows(IllegalArgumentException.class, () -> a.put(root, "x", List.of("jose@example.org")), "an address outside is not a member");
 	}
 
 	@Test
