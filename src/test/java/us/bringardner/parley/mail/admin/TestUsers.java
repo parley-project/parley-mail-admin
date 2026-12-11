@@ -4,6 +4,7 @@ import java.io.IOException;
 
 import us.bringardner.parley.files.FileSource;
 import us.bringardner.parley.iam.ParleyPrincipal;
+import us.bringardner.parley.iam.UserRegistry;
 import us.bringardner.parley.mail.admin.users.UserService;
 import us.bringardner.parley.net.server.FileUserRegistry;
 
@@ -19,13 +20,13 @@ public final class TestUsers {
 		return new UserService(() -> registry);
 	}
 
-	/** The principal that acts: the first enabled user who may administer, or null while there is none (the first administrator is made without one) */
+	/** The principal that acts: the first enabled user who may administer, or the super user (the application) while there is none, as when the application makes its first user */
 	public static ParleyPrincipal actor(UserService users) throws IOException {
 		for (var record : users.list()) {
 			if (record.isEnabled() && record.getPermissions().contains("ADMIN")) {
 				return users.principal(record.getName());
 			}
 		}
-		return null;
+		return UserRegistry.SUPER_USER;
 	}
 }

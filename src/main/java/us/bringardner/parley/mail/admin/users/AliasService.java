@@ -202,7 +202,7 @@ public final class AliasService {
 			}
 		}
 		if (!changes.isEmpty()) {
-			users.applyAsApplication(changes); // no administrator is asking: this application does it
+			users.applyChanges(us.bringardner.parley.iam.UserRegistry.SUPER_USER, changes); // no administrator is asking: this application does it
 		}
 		changes.clear();
 		return ret;

@@ -573,7 +573,7 @@ public final class AdminApp extends BaseObject implements AutoCloseable {
 	/** Make a local domain the primary domain, on this application's own authority (when the first administrator is made). */
 	public synchronized void setPrimaryDomain(String domain) {
 		try {
-			domains.setPrimary(null, domain);
+			domains.setPrimary(us.bringardner.parley.iam.UserRegistry.SUPER_USER, domain);
 			logInfo("The primary domain is " + domain + ": its administrators manage every domain");
 		} catch (IOException | RuntimeException e) {
 			logWarn("Can't record the primary domain " + domain + ": " + e.getMessage());

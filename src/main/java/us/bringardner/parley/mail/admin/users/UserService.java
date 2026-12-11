@@ -258,7 +258,7 @@ public final class UserService {
 	 * Add a user: one change set (the user, its password, maildrop, permissions, groups and
 	 * whether it is on), applied once.
 	 *
-	 * @param actor the administrator who adds the user, or null for the first administrator (the registry decides)
+	 * @param actor the administrator who adds the user, or {@link UserRegistry#SUPER_USER} when this application does (the registry decides)
 	 * @param groups the user's groups (full names with their domain, sales@example.com), or null
 	 *               for none; a group that doesn't exist is made; mailbox ACLs name a group as
 	 *               {@code $sales@example.com}
@@ -419,36 +419,19 @@ public final class UserService {
 
 	/**
 	 * Apply changes of the registry's principals (a domain's attributes, an alias) on behalf of an administrator,
-	 * which the registry decides; with no actor and no administrator yet (setting up) on this application's own authority.
-	 * The changes are wiped after.
+	 * which the registry decides, or of this application itself ({@link UserRegistry#SUPER_USER}). The changes are
+	 * wiped after.
 	 *
-	 * @throws IllegalStateException when the registry doesn't let the administrator
+	 * @throws IllegalStateException when the registry doesn't let the actor
 	 */
 	public void applyChanges(ParleyPrincipal actor, PrincipalChanges changes) throws IOException {
 		try {
-			if (actor == null && !hasAdmin()) {
-				applyAsApplication(changes);
-			} else if (!registry().apply(actor, changes)) {
+			if (!registry().apply(actor, changes)) {
 				throw new IllegalStateException(actor == null ? NOT_ALLOWED
 						: actor.getName() + " may not change the registry: " + NOT_ALLOWED);
 			}
 		} finally {
 			changes.clear();
-		}
-	}
-
-	/**
-	 * Apply changes on this application's own authority, with no administrator asking (importing old settings): for the
-	 * registries that have a change that is not checked ({@code FileUserRegistry}, {@code BasicUserRegistry}).
-	 */
-	public void applyAsApplication(PrincipalChanges changes) throws IOException {
-		UserRegistry registry = registry();
-		if (registry instanceof us.bringardner.parley.net.server.FileUserRegistry) {
-			((us.bringardner.parley.net.server.FileUserRegistry) registry).apply(changes);
-		} else if (registry instanceof us.bringardner.parley.iam.registry.BasicUserRegistry) {
-			((us.bringardner.parley.iam.registry.BasicUserRegistry) registry).apply(changes);
-		} else {
-			throw new IOException("The user registry " + registry.getClass().getName() + " can't keep this");
 		}
 	}
 

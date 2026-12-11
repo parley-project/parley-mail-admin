@@ -1,5 +1,6 @@
 package us.bringardner.parley.mail.admin.domains;
 
+import us.bringardner.parley.iam.UserRegistry;
 import us.bringardner.parley.mail.admin.TestUsers;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -72,7 +73,7 @@ public class DkimKeysOnQueueFileSystemTest {
 	}
 
 	private static Object describeWith(UserService us, DomainService d, String keyFile) throws Exception {
-		us.applyAsApplication(new PrincipalChanges().setAttribute("b.test", "dkim.selector", "s9").setAttribute("b.test", "dkim.key", keyFile));
+		us.applyChanges(UserRegistry.SUPER_USER, new PrincipalChanges().setAttribute("b.test", "dkim.selector", "s9").setAttribute("b.test", "dkim.key", keyFile));
 		@SuppressWarnings("unchecked")
 		Map<String, Object> dk = (Map<String, Object>) d.describe("b.test").get("dkim");
 		return dk.get("keyFileExists");

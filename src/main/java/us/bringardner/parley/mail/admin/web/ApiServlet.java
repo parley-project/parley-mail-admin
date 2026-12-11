@@ -27,6 +27,7 @@ import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServlet;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import us.bringardner.parley.iam.UserRegistry;
 import us.bringardner.parley.core.BaseObject;
 import us.bringardner.parley.core.BuildInfo;
 import us.bringardner.parley.core.util.LogHelper;
@@ -778,15 +779,15 @@ public class ApiServlet extends HttpServlet {
 			}
 			boolean added = false;
 			if (at > 0 && !app.getDomains().isLocal(name.substring(at + 1))) {
-				app.getDomains().add(null, name.substring(at + 1)); // the registry lets the first administrator's domain be made
+				app.getDomains().add(UserRegistry.SUPER_USER, name.substring(at + 1)); // this application makes its first user's domain
 				added = true;
 			}
 			try {
-				app.getUsers().add(null, name, password,
+				app.getUsers().add(UserRegistry.SUPER_USER, name, password,
 						Arrays.asList(UserRecord.READ, UserRecord.WRITE, UserRecord.ADMIN), q.text("maildrop"));
 			} catch (RuntimeException e) {
 				if (added) {
-					app.getDomains().remove(null, name.substring(at + 1)); // as it was
+					app.getDomains().remove(UserRegistry.SUPER_USER, name.substring(at + 1)); // as it was
 				}
 				throw e;
 			}

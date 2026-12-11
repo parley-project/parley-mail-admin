@@ -124,7 +124,7 @@ public final class DomainService {
 			}
 		}
 		if (!made.isEmpty()) {
-			users.applyAsApplication(changes); // no administrator is asking: this application does it
+			users.applyChanges(UserRegistry.SUPER_USER, changes); // no administrator is asking: this application does it
 		}
 		settings.set(SettingsCatalog.QUEUE_DOMAINS, null);
 		return made;
@@ -156,7 +156,7 @@ public final class DomainService {
 	/**
 	 * Add a local domain: a domain in the user registry.
 	 *
-	 * @param actor the administrator who adds it, or null for the first administrator (the registry decides)
+	 * @param actor the administrator who adds it, or {@link UserRegistry#SUPER_USER} when this application does (the registry decides)
 	 * @throws IllegalStateException when the registry doesn't let the administrator
 	 */
 	public void add(ParleyPrincipal actor, String domain) throws IOException {
@@ -405,7 +405,7 @@ public final class DomainService {
 	/**
 	 * Make a local domain the primary domain: the one that has the attribute now doesn't, in the same change.
 	 *
-	 * @param actor the administrator, or null while there is none (the first administrator's domain)
+	 * @param actor the administrator, or {@link UserRegistry#SUPER_USER} when this application does it (the first user's domain)
 	 */
 	public void setPrimary(ParleyPrincipal actor, String domain) throws IOException {
 		String d = normalize(domain == null ? "" : domain);
@@ -423,12 +423,7 @@ public final class DomainService {
 			}
 		}
 		changes.setAttribute(want.getName(), PRIMARY, "true");
-		if (actor == null && users.hasAdmin()) {
-			users.applyAsApplication(changes); // the application's own doing (the first administrator's domain), not an administrator's
-			changes.clear();
-		} else {
-			apply(actor, changes);
-		}
+		apply(actor, changes);
 	}
 
 	/**
@@ -483,7 +478,7 @@ public final class DomainService {
 			}
 		}
 		if (!changes.isEmpty()) {
-			users.applyAsApplication(changes);
+			users.applyChanges(UserRegistry.SUPER_USER, changes);
 		}
 		changes.clear();
 		for (String old : new String[] { SettingsCatalog.QUEUE_DKIM_KEYS, SettingsCatalog.QUEUE_DKIM_SHARED, SettingsCatalog.ADMIN_PRIMARY_DOMAIN }) {

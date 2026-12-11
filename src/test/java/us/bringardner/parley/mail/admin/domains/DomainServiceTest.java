@@ -87,13 +87,14 @@ public class DomainServiceTest {
 		assertNotNull(joe);
 		assertThrows(IllegalStateException.class, () -> d.add(joe, "new.test"));
 		assertEquals(List.of("a.test"), d.list());
-		assertThrows(IllegalStateException.class, () -> d.add(null, "new.test"), "no administrator asks while there is one");
+		assertThrows(IllegalStateException.class, () -> d.add(null, "new.test"), "null is nobody");
 	}
 
 	@Test
-	public void theFirstAdministratorsDomainIsMadeWhileThereIsNoAdministrator() throws Exception {
+	public void theApplicationMakesTheFirstUsersDomainAsTheSuperUser() throws Exception {
 		DomainService d = service("");
-		d.add(null, "a.test");
+		assertThrows(IllegalStateException.class, () -> d.add(null, "a.test"), "null is nobody");
+		d.add(us.bringardner.parley.iam.UserRegistry.SUPER_USER, "a.test");
 		assertEquals(List.of("a.test"), d.list());
 	}
 
