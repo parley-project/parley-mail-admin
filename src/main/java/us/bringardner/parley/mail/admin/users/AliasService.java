@@ -78,6 +78,16 @@ public final class AliasService {
 	}
 
 	/** The user or group a member names (the name as it is, else a bare local part of an address), or null */
+	private ParleyPrincipal resolve(String member, String alias) throws IOException {
+		ParleyPrincipal p = resolve(member);
+		int aliasAt = alias == null ? -1 : alias.lastIndexOf('@');
+		if (p == null && member.indexOf('@') < 0 && aliasAt > 0) {
+			// a bare name in an alias of a domain is that domain's user
+			p = resolve(member + alias.substring(aliasAt));
+		}
+		return p;
+	}
+
 	private ParleyPrincipal resolve(String member) throws IOException {
 		UserRegistry registry = users.registry();
 		ParleyPrincipal p = registry.findPrincipal(member);
@@ -106,7 +116,7 @@ public final class AliasService {
 			if (m == null || m.trim().isEmpty()) {
 				continue;
 			}
-			ParleyPrincipal p = resolve(m.trim());
+			ParleyPrincipal p = resolve(m.trim(), name.trim());
 			if (p == null) {
 				throw new IllegalArgumentException("'" + m.trim() + "' is not a user or group here: an alias is made of the registry's users and groups"
 						+ " (to send a user's mail to an address outside, set the user's forward)");
@@ -181,7 +191,7 @@ public final class AliasService {
 			String attr = attribute(e.getKey());
 			Set<String> already = new LinkedHashSet<>(holders(attr));
 			for (String m : e.getValue()) {
-				ParleyPrincipal p = resolve(m);
+				ParleyPrincipal p = resolve(m, e.getKey());
 				if (p == null) {
 					ret.skipped.computeIfAbsent(e.getKey(), k -> new ArrayList<>()).add(m);
 				} else if (!already.contains(p.getName())) {

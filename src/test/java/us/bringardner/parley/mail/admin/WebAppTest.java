@@ -491,7 +491,7 @@ public class WebAppTest {
 		assertNull(d.get("dkim"), "no key yet: the primary domain has none");
 		ok("POST", "/domains/a.test/dkim", Map.of("selector", "prim", "type", "rsa"));
 		String queue = new String(TestFiles.bytes(home.getChild("mail").getChild(".smtp-queue").getChild("queue.properties")), StandardCharsets.UTF_8);
-		assertTrue(queue.contains("dkim.shared=a.test"), queue);
+		assertFalse(queue.contains("dkim.shared"), "the shared key is the primary domain's, in the user registry: " + queue);
 		for (JsonNode x : ok("GET", "/domains", null)) {
 			String name = x.get("domain").asText();
 			JsonNode k = x.get("dkim");
@@ -647,8 +647,8 @@ public class WebAppTest {
 		assertFalse(q.contains("domains="), "the domains are the user registry's, not the queue's settings (a.test was made into one when the application started): " + q);
 		assertNotNull(domainNamed("a.test"));
 		assertNotNull(domainNamed("b.test"));
-		assertTrue(q.contains("dkim.keys=b.test:sel1:"), q);
-		assertTrue(q.contains("aliases="), "named when the queue's settings changed");
+		assertFalse(q.contains("dkim.keys") || q.contains("aliases="), "the keys and aliases are the user registry's, not the queue's settings: " + q);
+		assertEquals("sel1", domainNamed("b.test").get("dkim").get("selector").asText());
 
 		// the host name is the relay's, which the submission servers share; the SMTP servers need a restart, IMAP doesn't
 		JsonNode r = ok("PUT", "/settings", Map.of("changes", Map.of("parley.mail.smtp.hostname", "mx2.a.test")));
