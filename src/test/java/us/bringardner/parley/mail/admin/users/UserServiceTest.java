@@ -214,4 +214,27 @@ public class UserServiceTest {
 		assertEquals(List.of(), users.list());
 		assertFalse(users.hasAdmin());
 	}
+
+	@Test
+	public void anAdministratorSetsWhereAUsersMailIsCopied() throws Exception {
+		FileSource f = file("boss@a.test , bosspassword , READ|WRITE|ADMIN\ntony@a.test , secret , READ\n");
+		UserService users = TestUsers.service(f);
+		ParleyPrincipal boss = TestUsers.actor(users);
+		assertTrue(users.get("tony@a.test").getForward().isEmpty());
+		users.update(boss, "tony@a.test", null, null, null, null, null, Arrays.asList("home@example.org", " Work@Example.org ", "HOME@example.org", ""));
+		assertEquals(Arrays.asList("home@example.org", "Work@Example.org"), users.get("tony@a.test").getForward());
+		assertTrue(read(f).contains("forward=home@example.org;Work@Example.org"), read(f));
+		// null leaves it, an empty list takes it away
+		users.update(boss, "tony@a.test", null, Arrays.asList("READ", "WRITE"), null);
+		assertEquals(2, users.get("tony@a.test").getForward().size());
+		users.update(boss, "tony@a.test", null, null, null, null, null, Arrays.<String>asList());
+		assertTrue(users.get("tony@a.test").getForward().isEmpty());
+		assertFalse(read(f).contains("forward"), read(f));
+		// what can't be one
+		assertThrows(IllegalArgumentException.class, () -> users.update(boss, "tony@a.test", null, null, null, null, null, Arrays.asList("not an address")));
+		assertThrows(IllegalArgumentException.class, () -> users.update(boss, "tony@a.test", null, null, null, null, null, Arrays.asList("TONY@a.test")), "the user's own address");
+		assertThrows(IllegalArgumentException.class, () -> users.update(boss, "tony@a.test", null, null, null, null, null,
+				Arrays.asList("a@x.example", "b@x.example", "c@x.example", "d@x.example", "e@x.example", "f@x.example")), "more than the limit");
+		assertFalse(read(f).contains("forward"), "a refused list changes nothing: " + read(f));
+	}
 }

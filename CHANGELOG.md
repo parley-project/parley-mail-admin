@@ -2,6 +2,13 @@
 
 ## parley-mail-admin 2.0.0 (unreleased)
 
+### Added (2026-12-11: administrators set where a user's mail is copied)
+
+- **Users, Edit, "Forward a copy to"**: the addresses (up to 5, valid, not the user's own) a copy of the user's mail is sent to; the user keeps their
+  own copy. The users list (`GET /users`) gives them as `forward`, and `PUT /users/{name}` takes `forward` (a list; empty takes them away, absent
+  leaves them). An administrator's list takes effect at once, without the confirmation parley-mail-web asks of a user. A domain administrator
+  changes only the users of their own domain, as for every other user change.
+
 ### Changed (2026-12-10: aliases, DKIM keys and the primary domain are in the user registry)
 
 - **Aliases are attributes** `alias.<name>=true` of the users and groups that receive the mail (`users.AliasService` replaces `AliasStore`); an alias to

@@ -30,6 +30,7 @@ public final class UserRecord {
 	private final boolean enabled;
 	private final boolean plainText;
 	private final boolean scram;
+	private final List<String> forward;
 
 	/**
 	 * @param maildrop the maildrop attribute, or null when the user has none
@@ -39,6 +40,15 @@ public final class UserRecord {
 	 */
 	UserRecord(String name, Collection<String> permissions, String maildrop, Collection<String> groups,
 			boolean enabled, boolean plainText, boolean scram) {
+		this(name, permissions, maildrop, groups, enabled, plainText, scram, Collections.<String>emptyList());
+	}
+
+	/**
+	 * @param forward the addresses a copy of the user's mail is sent to (the user keeps their own copy); empty for none
+	 */
+	UserRecord(String name, Collection<String> permissions, String maildrop, Collection<String> groups,
+			boolean enabled, boolean plainText, boolean scram, Collection<String> forward) {
+		this.forward = Collections.unmodifiableList(new ArrayList<>(forward));
 		this.name = name;
 		this.permissions = Collections.unmodifiableSet(new LinkedHashSet<>(permissions));
 		this.maildrop = maildrop;
@@ -50,6 +60,11 @@ public final class UserRecord {
 
 	public String getName() {
 		return name;
+	}
+
+	/** The addresses a copy of this user's mail is forwarded to; empty for none. */
+	public List<String> getForward() {
+		return forward;
 	}
 
 	/** The domain part of the name (lower case), or null for a user of every domain. */

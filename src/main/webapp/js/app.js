@@ -1147,19 +1147,21 @@
 			// a turned-off user's groups are kept and can be changed; they count again when it is turned on
 			const groups = groupsInput(u.groups);
 			const active = activeCheck(on, u.name === state.user);
+			const fwd = h('input', { type: 'text', value: (u.forward || []).join(', '), placeholder: 'none' });
 			const r = await dialog('Edit ' + u.name, h('div.form',
 				h('label.row', h('span', 'New password (empty: keep the current one)'), pw),
 				h('label.row', h('span', 'New password again'), pw2),
 				h('div.row', h('span', 'Permissions'), perms),
 				h('label.row', h('span', 'Maildrop (empty: the default)'), drop),
 				h('label.row', h('span', 'Groups (each with its domain; mailbox ACLs name a group $name@domain)'), groups),
+				h('label.row', h('span', 'Forward a copy to (addresses, comma separated; the user keeps their own copy)'), fwd),
 				h('div.row', h('span', 'Active'), active),
 				h('p.faint', 'Changing the maildrop doesn\'t move existing mail.')), {
 				okLabel: 'Save', onOk: async () => {
 					if (pw.value !== pw2.value) throw new Error('The passwords are different');
 					const md = drop.value.trim() === u.maildrop ? null : drop.value.trim();
 					return api('PUT', '/users/' + enc(u.name), { password: pw.value || null, permissions: perms.values(), maildrop: md,
-						groups: groupsValue(groups), active: active.checked() });
+						groups: groupsValue(groups), active: active.checked(), forward: fwd.value.split(',').map(x => x.trim()).filter(x => x) });
 				}
 			});
 			if (r) { refresh(); toast('Saved', 'ok'); }
@@ -1182,7 +1184,7 @@
 	function aliasesPage(root) {
 		const list = h('div');
 		const note = h('div');
-		root.appendChild(h('p.muted', 'An alias with a domain (sales@example.com) is for that domain; one without (postmaster) is for every local domain. Members are users and groups of the user registry; the alias is kept on each of them, and the SMTP services use a change at once. To send a user\'s mail on to an address outside, give the user a forward attribute.'));
+		root.appendChild(h('p.muted', 'An alias with a domain (sales@example.com) is for that domain; one without (postmaster) is for every local domain. Members are users and groups of the user registry; the alias is kept on each of them, and the SMTP services use a change at once. To send a copy of a user\'s mail to an address outside, edit the user (Users, Edit, Forward a copy to).'));
 		root.appendChild(note);
 		const filter = domainSelect('*', true);
 		const search = h('input', { type: 'search', placeholder: 'Search' });

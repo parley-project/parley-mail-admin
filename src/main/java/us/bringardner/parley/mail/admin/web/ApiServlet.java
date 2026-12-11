@@ -459,7 +459,7 @@ public class ApiServlet extends HttpServlet {
 				throw ApiException.badRequest("You can't turn yourself off");
 			}
 			app.getUsers().update(actor(q), q.param(0), q.password("password"), perms == null ? null : permissions(perms), q.text("maildrop"),
-					q.list("groups"), active);
+					q.list("groups"), active, q.list("forward"));
 			LOG.logInfo(q.user() + " changed the user " + q.param(0));
 			return users(q);
 		});
@@ -1279,6 +1279,7 @@ public class ApiServlet extends HttpServlet {
 			m.put("permissions", u.getPermissions());
 			m.put("maildrop", u.getMaildrop());
 			m.put("groups", u.getGroups());
+			m.put("forward", u.getForward());
 			m.put("enabled", u.isEnabled());
 			m.put("hashed", u.isHashed());
 			m.put("scram", u.hasScram());

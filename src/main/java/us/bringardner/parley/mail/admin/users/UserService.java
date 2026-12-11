@@ -226,7 +226,16 @@ public final class UserService {
 		}
 		boolean plainText = r.findStoredCredential(name, StoredCredentialType.PLAIN_TEXT) != null;
 		boolean scram = r.findStoredCredential(name, StoredCredentialType.SCRAM_SHA_256) != null;
-		return new UserRecord(name, permissions, maildrop == null ? null : maildrop.toString(), groups, enabled, plainText, scram);
+		Object forward = p.getAttribute(FORWARD);
+		List<String> copies = new ArrayList<>();
+		if (forward != null) {
+			for (String a : forward.toString().split(";")) {
+				if (!a.trim().isEmpty()) {
+					copies.add(a.trim());
+				}
+			}
+		}
+		return new UserRecord(name, permissions, maildrop == null ? null : maildrop.toString(), groups, enabled, plainText, scram, copies);
 	}
 
 	/**
@@ -321,6 +330,46 @@ public final class UserService {
 	 */
 	public void update(ParleyPrincipal actor, String name, char[] password, Collection<String> permissions, String maildrop,
 			Collection<String> groups, Boolean enabled) throws IOException {
+		update(actor, name, password, permissions, maildrop, groups, enabled, null);
+	}
+
+	/** The attribute that holds the addresses a user's mail is copied to, separated by {@code ;} (what the SMTP queue reads). */
+	public static final String FORWARD = "forward";
+	/** The most addresses a user's mail is copied to (parley-mail-web gives a user the same limit). */
+	public static final int MAX_FORWARDS = 5;
+
+	private static final java.util.regex.Pattern ADDRESS = java.util.regex.Pattern.compile("[A-Za-z0-9._%+-]{1,64}@[A-Za-z0-9]([A-Za-z0-9.-]{0,251}[A-Za-z0-9])?");
+
+	/** The addresses as one attribute value (null for none); an administrator's list takes effect without a confirmation. */
+	static String checkForward(String user, Collection<String> forward) {
+		java.util.LinkedHashMap<String, String> seen = new java.util.LinkedHashMap<>();
+		for (String raw : forward) {
+			String a = raw == null ? "" : raw.trim();
+			if (a.isEmpty()) {
+				continue;
+			}
+			if (a.length() > 254 || !ADDRESS.matcher(a).matches()) {
+				throw new IllegalArgumentException("'" + a + "' is not a mail address");
+			}
+			if (a.equalsIgnoreCase(user)) {
+				throw new IllegalArgumentException("A user's mail can't be forwarded to the user's own address");
+			}
+			seen.putIfAbsent(a.toLowerCase(java.util.Locale.ROOT), a);
+		}
+		if (seen.size() > MAX_FORWARDS) {
+			throw new IllegalArgumentException("At most " + MAX_FORWARDS + " forwarding addresses");
+		}
+		return seen.isEmpty() ? null : String.join(";", seen.values());
+	}
+
+	/**
+	 * Change a user as {@link #update(ParleyPrincipal, String, char[], Collection, String, Collection, Boolean)}, and the
+	 * addresses a copy of the user's mail is sent to.
+	 *
+	 * @param forward the addresses (an empty list takes them all away); null leaves them as they are
+	 */
+	public void update(ParleyPrincipal actor, String name, char[] password, Collection<String> permissions, String maildrop,
+			Collection<String> groups, Boolean enabled, Collection<String> forward) throws IOException {
 		List<String> grp = groups == null ? null : checkGroups(groups);
 		if (password != null) {
 			checkPassword(password);
@@ -355,6 +404,13 @@ public final class UserService {
 				String now = u.getMaildropAttribute();
 				if (value == null ? now != null : !value.equals(now)) {
 					changes.setAttribute(n, UserRecord.MAILDROP, value);
+				}
+			}
+			if (forward != null) {
+				String value = checkForward(n, forward);
+				String now = u.getForward().isEmpty() ? null : String.join(";", u.getForward());
+				if (value == null ? now != null : !value.equals(now)) {
+					changes.setAttribute(n, FORWARD, value);
 				}
 			}
 			if (grp != null) {
