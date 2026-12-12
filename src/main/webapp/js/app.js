@@ -498,6 +498,11 @@
 
 	// ------------------------------------------------------------------ domains
 
+	/** The text that explains an allow, deny and junk list, for a user's dialog and a domain's */
+	const ACCESS_HELP = 'One entry per line: allow, deny or junk, then an address or network (192.0.2.0/24), a sender (name@example.org) or a domain (example.org, with its subdomains). '
+		+ 'Deny refuses the mail at once (550), junk delivers it to the Junk mailbox, allow skips the per-address limits and the spam filter, and for an address also a failed DMARC check. '
+		+ 'If entries of one list match, deny wins over junk, and junk over allow. A user\'s list is used when it has a matching entry, otherwise the domain\'s.';
+
 	function domainsPage(root) {
 		const list = h('div');
 		const table = h('div');
@@ -547,6 +552,7 @@
 					h('td.actions',
 						h('button.small', { onclick: () => dns(d) }, 'DNS records'),
 						h('button.small', { onclick: () => spam(d) }, 'Spam filter'),
+						h('button.small', { onclick: () => access(d) }, 'Allow and deny' + ((d.access || []).length ? ' (' + d.access.length + ')' : '')),
 						h('button.small', { onclick: () => dkim(d) }, d.dkim && d.dkim.own ? 'New DKIM key' : 'Make DKIM key'),
 						state.primary ? h('button.small.danger', { onclick: () => remove(d) }, 'Remove') : null)))))));
 		}
@@ -591,6 +597,19 @@
 				toast('Spam filter of ' + d.domain + ' saved', 'ok');
 				refresh();
 				checkRestart();
+			}
+		}
+
+		async function access(d) {
+			const entries = h('textarea', { rows: 10, spellcheck: false, placeholder: 'deny 203.0.113.0/24\njunk bulk@example.org\nallow partner.example.net' });
+			entries.value = (d.access || []).join('\n');
+			const r = await dialog('Allow and deny list of ' + d.domain, [
+				h('p.muted', 'These entries apply to mail for every user of ' + d.domain + '. ' + ACCESS_HELP),
+				h('div.form', h('label.row', h('span', 'Entries'), entries))
+			], { okLabel: 'Save', wide: true, onOk: () => api('PUT', '/domains/' + enc(d.domain) + '/access', { access: entries.value.split('\n').map(x => x.trim()).filter(x => x) }) });
+			if (r) {
+				toast('Allow and deny list of ' + d.domain + ' saved', 'ok');
+				refresh();
 			}
 		}
 
@@ -1148,6 +1167,8 @@
 			const groups = groupsInput(u.groups);
 			const active = activeCheck(on, u.name === state.user);
 			const fwd = h('input', { type: 'text', value: (u.forward || []).join(', '), placeholder: 'none' });
+			const acc = h('textarea', { rows: 5, spellcheck: false, placeholder: 'none' });
+			acc.value = (u.access || []).join('\n');
 			const r = await dialog('Edit ' + u.name, h('div.form',
 				h('label.row', h('span', 'New password (empty: keep the current one)'), pw),
 				h('label.row', h('span', 'New password again'), pw2),
@@ -1155,13 +1176,16 @@
 				h('label.row', h('span', 'Maildrop (empty: the default)'), drop),
 				h('label.row', h('span', 'Groups (each with its domain; mailbox ACLs name a group $name@domain)'), groups),
 				h('label.row', h('span', 'Forward a copy to (addresses, comma separated; the user keeps their own copy)'), fwd),
+				h('label.row', h('span', 'Allow and deny list of this user'), acc),
+				h('p.faint', ACCESS_HELP),
 				h('div.row', h('span', 'Active'), active),
 				h('p.faint', 'Changing the maildrop doesn\'t move existing mail.')), {
 				okLabel: 'Save', onOk: async () => {
 					if (pw.value !== pw2.value) throw new Error('The passwords are different');
 					const md = drop.value.trim() === u.maildrop ? null : drop.value.trim();
 					return api('PUT', '/users/' + enc(u.name), { password: pw.value || null, permissions: perms.values(), maildrop: md,
-						groups: groupsValue(groups), active: active.checked(), forward: fwd.value.split(',').map(x => x.trim()).filter(x => x) });
+						groups: groupsValue(groups), active: active.checked(), forward: fwd.value.split(',').map(x => x.trim()).filter(x => x),
+						access: acc.value.split('\n').map(x => x.trim()).filter(x => x) });
 				}
 			});
 			if (r) { refresh(); toast('Saved', 'ok'); }

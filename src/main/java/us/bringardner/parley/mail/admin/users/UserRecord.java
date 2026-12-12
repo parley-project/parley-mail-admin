@@ -31,6 +31,7 @@ public final class UserRecord {
 	private final boolean plainText;
 	private final boolean scram;
 	private final List<String> forward;
+	private final List<String> accessList;
 
 	/**
 	 * @param maildrop the maildrop attribute, or null when the user has none
@@ -48,6 +49,15 @@ public final class UserRecord {
 	 */
 	UserRecord(String name, Collection<String> permissions, String maildrop, Collection<String> groups,
 			boolean enabled, boolean plainText, boolean scram, Collection<String> forward) {
+		this(name, permissions, maildrop, groups, enabled, plainText, scram, forward, Collections.<String>emptyList());
+	}
+
+	/**
+	 * @param accessList the user's allow, deny and junk entries (parley-smtp {@code AccessList}), one text each; empty for none
+	 */
+	UserRecord(String name, Collection<String> permissions, String maildrop, Collection<String> groups,
+			boolean enabled, boolean plainText, boolean scram, Collection<String> forward, Collection<String> accessList) {
+		this.accessList = Collections.unmodifiableList(new ArrayList<>(accessList));
 		this.forward = Collections.unmodifiableList(new ArrayList<>(forward));
 		this.name = name;
 		this.permissions = Collections.unmodifiableSet(new LinkedHashSet<>(permissions));
@@ -65,6 +75,11 @@ public final class UserRecord {
 	/** The addresses a copy of this user's mail is forwarded to; empty for none. */
 	public List<String> getForward() {
 		return forward;
+	}
+
+	/** The user's allow, deny and junk entries, as written ({@code deny example.org}); empty for none. */
+	public List<String> getAccessList() {
+		return accessList;
 	}
 
 	/** The domain part of the name (lower case), or null for a user of every domain. */

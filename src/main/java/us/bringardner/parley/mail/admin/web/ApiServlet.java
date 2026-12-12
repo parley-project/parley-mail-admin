@@ -149,7 +149,7 @@ public class ApiServlet extends HttpServlet {
 	 * domain's administrators' only.
 	 */
 	private static final String[][] DOMAIN_CALLS = {
-			{ "GET", "/domains" }, { "POST", "/domains/[^/]+/dkim" }, { "POST", "/domains/[^/]+/spam" },
+			{ "GET", "/domains" }, { "POST", "/domains/[^/]+/dkim" }, { "POST", "/domains/[^/]+/spam" }, { "PUT", "/domains/[^/]+/access" },
 			{ "GET", "/users" }, { "POST", "/users" }, { "PUT", "/users/[^/]+" }, { "DELETE", "/users/[^/]+" }, { "GET", "/users/[^/]+/usage" },
 			{ "GET", "/users/[^/]+/mailboxes" }, { "POST", "/users/[^/]+/mailboxes/acl" }, { "POST", "/users/[^/]+/mailboxes/acl/delete" },
 			{ "GET", "/aliases" }, { "PUT", "/aliases/[^/]+" }, { "DELETE", "/aliases/[^/]+" },
@@ -430,6 +430,17 @@ public class ApiServlet extends HttpServlet {
 			return withDns(app.getDomains().describe(q.param(0)), app.getDns().servedZones());
 		});
 
+		// the domain's allow, deny and junk list (a domain's administrator sets their own domain's)
+		r.put("/domains/{domain}/access", q -> {
+			if (!scope(q).allowsDomain(q.param(0))) {
+				throw new ApiException(403, "The domain " + q.param(0) + " isn't yours");
+			}
+			List<String> entries = q.list("access");
+			app.getDomains().setAccessList(actor(q), q.param(0), entries == null ? new ArrayList<String>() : entries);
+			LOG.logInfo(q.user() + " changed the access list of the domain " + q.param(0));
+			return withDns(app.getDomains().describe(q.param(0)), app.getDns().servedZones());
+		});
+
 		r.post("/domains/{domain}/spam", q -> {
 			if (!scope(q).allowsDomain(q.param(0))) {
 				throw new ApiException(403, "The domain " + q.param(0) + " isn't yours");
@@ -459,7 +470,7 @@ public class ApiServlet extends HttpServlet {
 				throw ApiException.badRequest("You can't turn yourself off");
 			}
 			app.getUsers().update(actor(q), q.param(0), q.password("password"), perms == null ? null : permissions(perms), q.text("maildrop"),
-					q.list("groups"), active, q.list("forward"));
+					q.list("groups"), active, q.list("forward"), q.list("access"));
 			LOG.logInfo(q.user() + " changed the user " + q.param(0));
 			return users(q);
 		});
@@ -1280,6 +1291,7 @@ public class ApiServlet extends HttpServlet {
 			m.put("maildrop", u.getMaildrop());
 			m.put("groups", u.getGroups());
 			m.put("forward", u.getForward());
+			m.put("access", u.getAccessList());
 			m.put("enabled", u.isEnabled());
 			m.put("hashed", u.isHashed());
 			m.put("scram", u.hasScram());

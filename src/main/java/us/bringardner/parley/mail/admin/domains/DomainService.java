@@ -12,6 +12,7 @@ import java.security.PrivateKey;
 import java.security.PublicKey;
 import java.security.interfaces.RSAPrivateCrtKey;
 import java.security.spec.RSAPublicKeySpec;
+import java.util.Collection;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -22,6 +23,7 @@ import java.util.Set;
 import java.util.regex.Pattern;
 
 import us.bringardner.parley.files.FileSource;
+import us.bringardner.parley.smtp.abuse.AccessList;
 import us.bringardner.parley.iam.ParleyPrincipal;
 import us.bringardner.parley.iam.PrincipalChanges;
 import us.bringardner.parley.iam.UserRegistry;
@@ -169,6 +171,40 @@ public final class DomainService {
 			throw new IllegalArgumentException(d + " is already a local domain");
 		}
 		apply(actor, new PrincipalChanges().createDomain(d));
+	}
+
+	/** The domain's allow, deny and junk entries, as written ({@code deny example.org}); empty for none. */
+	public List<String> accessList(String domain) {
+		try {
+			ParleyPrincipal p = users.registry().findDomain(normalize(domain));
+			if (p == null) {
+				throw new IllegalArgumentException(domain + " is not a local domain");
+			}
+			return AccessList.parse(p.getAttribute(AccessList.ATTRIBUTE)).toTexts();
+		} catch (IOException e) {
+			throw new UncheckedIOException(e);
+		}
+	}
+
+	/**
+	 * Set the domain's allow, deny and junk list, which holds for every user of the domain whose own list says nothing
+	 * about the message.
+	 *
+	 * @param entries one text each ({@code deny example.org}); an empty list takes them all away
+	 * @throws IllegalArgumentException if an entry can't be read, or there are too many
+	 */
+	public void setAccessList(ParleyPrincipal actor, String domain, Collection<String> entries) throws IOException {
+		String d = normalize(domain);
+		ParleyPrincipal p = users.registry().findDomain(d);
+		if (p == null) {
+			throw new IllegalArgumentException(d + " is not a local domain");
+		}
+		String value = AccessList.parseStrict(entries).toAttribute();
+		Object now = p.getAttribute(AccessList.ATTRIBUTE);
+		if (value == null ? now == null : value.equals(String.valueOf(now))) {
+			return;
+		}
+		apply(actor, new PrincipalChanges().setAttribute(p.getName(), AccessList.ATTRIBUTE, value));
 	}
 
 	/** Ask the registry, which decides whether the administrator may */
@@ -528,6 +564,7 @@ public final class DomainService {
 			}
 		}
 		m.put("users", userCount);
+		m.put("access", accessList(d));
 		int aliasCount = 0;
 		for (String a : aliases.list().keySet()) {
 			int at = a.lastIndexOf('@');

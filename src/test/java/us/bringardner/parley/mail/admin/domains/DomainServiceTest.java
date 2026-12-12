@@ -173,4 +173,21 @@ public class DomainServiceTest {
 		assertNull(settings.getEffective(SettingsCatalog.ADMIN_PRIMARY_DOMAIN));
 		assertEquals(List.of(), d.importQueueKeysAndPrimary(), "nothing is left to move");
 	}
+
+	@Test
+	public void anAdministratorSetsADomainsAllowAndDenyList() throws Exception {
+		DomainService d = service("root , pw , ADMIN\ndomain: a.test\ndomain: b.test\n");
+		ParleyPrincipal root = TestUsers.actor(TestUsers.service(usersFile));
+		assertTrue(d.accessList("a.test").isEmpty());
+		d.setAccessList(root, "A.test", java.util.Arrays.asList("junk Bulk@Example.org", "deny 203.0.113.0/24"));
+		assertEquals(List.of("junk bulk@example.org", "deny 203.0.113.0/24"), d.accessList("a.test"));
+		assertTrue(d.accessList("b.test").isEmpty(), "only that domain");
+		assertEquals(List.of("junk bulk@example.org", "deny 203.0.113.0/24"), d.describe("a.test").get("access"));
+		assertThrows(IllegalArgumentException.class, () -> d.setAccessList(root, "a.test", java.util.Arrays.asList("nonsense")));
+		assertThrows(IllegalArgumentException.class, () -> d.setAccessList(root, "c.test", java.util.Arrays.asList("deny x.test")), "not a local domain");
+		assertEquals(2, d.accessList("a.test").size(), "a refused list changes nothing");
+		d.setAccessList(root, "a.test", List.of());
+		assertTrue(d.accessList("a.test").isEmpty());
+		assertFalse(TestFiles.read(usersFile).contains("accessList"), TestFiles.read(usersFile));
+	}
 }

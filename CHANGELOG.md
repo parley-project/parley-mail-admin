@@ -7,6 +7,10 @@
 - **`mvn -Pmysql-store package` puts the JDBC user registry in the war** (`parley-iam-registry-jdbc` and, through it, `parley-jdbc-schema`). A
   war built without them couldn't make the registry `parley.iam.registry` names and the admin said "Can't make the user registry".
 
+### Added (2026-12-12: allow and deny lists)
+
+- **Users, Edit, "Allow and deny list of this user"** and **Domains, "Allow and deny"** edit the lists parley-smtp reads (the `accessList` attribute of the user or the domain in the user registry): one entry per line, `allow`, `deny` or `junk` and an address or network, a sender address or a domain. An entry that can't be read is refused with a reason and nothing is changed. A domain's administrator edits their own domain's list and its users'. API: `PUT /users/{name}` takes `access`, `PUT /domains/{domain}/access`, and both lists are in the `GET` results.
+
 ### Added (2026-12-12: spam control settings)
 
 - **Settings > SMTP** lists the per-user limits `rate.userMessagesPerMinute`, `rate.userRecipientsPerMinute`, `rate.userMessagesPerDay` and

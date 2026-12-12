@@ -237,4 +237,26 @@ public class UserServiceTest {
 				Arrays.asList("a@x.example", "b@x.example", "c@x.example", "d@x.example", "e@x.example", "f@x.example")), "more than the limit");
 		assertFalse(read(f).contains("forward"), "a refused list changes nothing: " + read(f));
 	}
+
+	@Test
+	public void anAdministratorSetsAUsersAllowAndDenyList() throws Exception {
+		FileSource f = file("boss@a.test , bosspassword , READ|WRITE|ADMIN\ntony@a.test , secret , READ\n");
+		UserService users = TestUsers.service(f);
+		ParleyPrincipal boss = TestUsers.actor(users);
+		assertTrue(users.get("tony@a.test").getAccessList().isEmpty());
+		users.update(boss, "tony@a.test", null, null, null, null, null, null,
+				Arrays.asList("deny Spam.Example.ORG", " allow 192.0.2.77/24 ", "deny spam.example.org", ""));
+		assertEquals(Arrays.asList("deny spam.example.org", "allow 192.0.2.0/24"), users.get("tony@a.test").getAccessList());
+		assertTrue(read(f).contains("accessList=deny spam.example.org;allow 192.0.2.0/24"), read(f));
+		// null leaves it, an empty list takes it away
+		users.update(boss, "tony@a.test", null, Arrays.asList("READ", "WRITE"), null);
+		assertEquals(2, users.get("tony@a.test").getAccessList().size());
+		users.update(boss, "tony@a.test", null, null, null, null, null, null, Arrays.<String>asList());
+		assertTrue(users.get("tony@a.test").getAccessList().isEmpty());
+		assertFalse(read(f).contains("accessList"), read(f));
+		// what can't be an entry changes nothing
+		assertThrows(IllegalArgumentException.class, () -> users.update(boss, "tony@a.test", null, null, null, null, null, null, Arrays.asList("block x.test")));
+		assertThrows(IllegalArgumentException.class, () -> users.update(boss, "tony@a.test", null, null, null, null, null, null, Arrays.asList("deny a=b@x.test")));
+		assertFalse(read(f).contains("accessList"), read(f));
+	}
 }

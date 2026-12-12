@@ -12,6 +12,7 @@ import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.Predicate;
 import java.util.regex.Pattern;
 
+import us.bringardner.parley.smtp.abuse.AccessList;
 import us.bringardner.parley.iam.ParleyPermission;
 import us.bringardner.parley.iam.ParleyPrincipal;
 import us.bringardner.parley.iam.PrincipalChanges;
@@ -235,7 +236,8 @@ public final class UserService {
 				}
 			}
 		}
-		return new UserRecord(name, permissions, maildrop == null ? null : maildrop.toString(), groups, enabled, plainText, scram, copies);
+		return new UserRecord(name, permissions, maildrop == null ? null : maildrop.toString(), groups, enabled, plainText, scram, copies,
+				AccessList.parse(p.getAttribute(AccessList.ATTRIBUTE)).toTexts());
 	}
 
 	/**
@@ -370,6 +372,18 @@ public final class UserService {
 	 */
 	public void update(ParleyPrincipal actor, String name, char[] password, Collection<String> permissions, String maildrop,
 			Collection<String> groups, Boolean enabled, Collection<String> forward) throws IOException {
+		update(actor, name, password, permissions, maildrop, groups, enabled, forward, null);
+	}
+
+	/**
+	 * Change a user as {@link #update(ParleyPrincipal, String, char[], Collection, String, Collection, Boolean, Collection)},
+	 * and the user's allow, deny and junk list.
+	 *
+	 * @param accessList the entries, one text each ({@code deny example.org}; an empty list takes them all away); null leaves them as they are
+	 */
+	public void update(ParleyPrincipal actor, String name, char[] password, Collection<String> permissions, String maildrop,
+			Collection<String> groups, Boolean enabled, Collection<String> forward, Collection<String> accessList) throws IOException {
+		String access = accessList == null ? null : AccessList.parseStrict(accessList).toAttribute();
 		List<String> grp = groups == null ? null : checkGroups(groups);
 		if (password != null) {
 			checkPassword(password);
@@ -411,6 +425,12 @@ public final class UserService {
 				String now = u.getForward().isEmpty() ? null : String.join(";", u.getForward());
 				if (value == null ? now != null : !value.equals(now)) {
 					changes.setAttribute(n, FORWARD, value);
+				}
+			}
+			if (accessList != null) {
+				String now = u.getAccessList().isEmpty() ? null : String.join(";", u.getAccessList());
+				if (access == null ? now != null : !access.equals(now)) {
+					changes.setAttribute(n, AccessList.ATTRIBUTE, access);
 				}
 			}
 			if (grp != null) {
