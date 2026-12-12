@@ -2,6 +2,12 @@
 
 ## parley-mail-admin 2.0.0 (unreleased)
 
+### Added (2026-12-12: spam control settings)
+
+- **Settings > SMTP** lists the per-user limits `rate.userMessagesPerMinute`, `rate.userRecipientsPerMinute`, `rate.userMessagesPerDay` and
+  `rate.userRecipientsPerDay`; **Settings > Listeners** lists, for each service, the ban of an address after failed logins
+  (`loginBanFailures`, `loginBanWindow`, `loginBanTime`, `loginBanLogOnly`).
+
 ### Added (2026-12-11: administrators set where a user's mail is copied)
 
 - **Users, Edit, "Forward a copy to"**: the addresses (up to 5, valid, not the user's own) a copy of the user's mail is sent to; the user keeps their

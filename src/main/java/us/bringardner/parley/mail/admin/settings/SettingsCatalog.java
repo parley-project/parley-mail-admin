@@ -158,6 +158,10 @@ public final class SettingsCatalog {
 		perServer(g, "requireTls", "Require TLS", BOOLEAN, "false", "Offer AUTH (and on the submission ports, accept MAIL) only after STARTTLS.");
 		perServer(g, "maxMessageSize", "Largest message (bytes)", NUMBER, "52428800", "The SIZE limit.");
 		perServer(g, "maxRecipients", "Recipients per message", NUMBER, "100", "More are refused (452).");
+		perServer(g, "rate.userMessagesPerMinute", "Messages per minute, per logged-in user", NUMBER, "30", "A logged-in user who sends more is refused (450 4.7.1) and the refusal is logged. 0 means no limit.");
+		perServer(g, "rate.userRecipientsPerMinute", "Recipients per minute, per logged-in user", NUMBER, "100", "A logged-in user who addresses more is refused (450 4.7.1). 0 means no limit.");
+		perServer(g, "rate.userMessagesPerDay", "Messages per day, per logged-in user", NUMBER, "1000", "The same over 24 hours. 0 means no limit.");
+		perServer(g, "rate.userRecipientsPerDay", "Recipients per day, per logged-in user", NUMBER, "2000", "The same over 24 hours. 0 means no limit.");
 		perServer(g, "timeout", "Idle timeout", DURATION, "5m", "Sessions idle this long are closed. RFC 5321 requires at least 5 minutes.");
 		perServer(g, "maxHops", "Most Received fields", NUMBER, "100", "A message with more counts as a loop and is refused.");
 
@@ -308,6 +312,10 @@ public final class SettingsCatalog {
 			add(g, p + "allowedClients", l + "allowed clients", LIST, "everyone", "Addresses and networks allowed to connect, e.g. 127.0.0.1 10.0.0.0/8 ::1.");
 			add(g, p + "maxLoginAttempts", l + "login attempts", NUMBER, "3", "Failed logins before the connection is closed.");
 			add(g, p + "loginFailureDelay", l + "failed login delay", DURATION, "1s", "Delay before answering a failed login.");
+			add(g, p + "loginBanFailures", l + "failed logins that ban an address", NUMBER, "10", "Failed logins from one address, over all its connections within the ban window, that ban it: its new connections are refused for the ban time. 0 means never ban.");
+			add(g, p + "loginBanWindow", l + "ban window", DURATION, "10m", "How long a failed login counts towards a ban.");
+			add(g, p + "loginBanTime", l + "ban time", DURATION, "15m", "How long a banned address is refused.");
+			add(g, p + "loginBanLogOnly", l + "log bans only", BOOLEAN, "false", "Log the bans without refusing the banned address, to try the limits first.");
 			add(g, p + "loginTimeLimit", l + "login time limit", DURATION, "0 (no limit)", "Time a connection has to log in.");
 			add(g, p + "virtualThreads", l + "virtual threads", CHOICE, "AUTO", "Run sessions on virtual threads (Java 21).", "AUTO", "ON", "OFF");
 			add(g, p + "keyStoreName", l + "key store", PATH, "the TLS page's", "A key store for this service only.");
