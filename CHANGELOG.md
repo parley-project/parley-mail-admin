@@ -2,6 +2,11 @@
 
 ## parley-mail-admin 2.0.0 (unreleased)
 
+### Fixed (2026-12-12: the JDBC user registry in the war)
+
+- **`mvn -Pmysql-store package` puts the JDBC user registry in the war** (`parley-iam-registry-jdbc` and, through it, `parley-jdbc-schema`). A
+  war built without them couldn't make the registry `parley.iam.registry` names and the admin said "Can't make the user registry".
+
 ### Added (2026-12-12: spam control settings)
 
 - **Settings > SMTP** lists the per-user limits `rate.userMessagesPerMinute`, `rate.userRecipientsPerMinute`, `rate.userMessagesPerDay` and

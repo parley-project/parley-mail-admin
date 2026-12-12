@@ -231,7 +231,9 @@
 	<!-- A mail store in a database: mvn -Pmysql-store package puts the JDBC file source and the MySQL driver
 	     in the war. Tomcat has no JDBC drivers of its own, and the web application's class loader is
 	     where the file source looks for one (parley-files-jdbc JdbcDrivers). Without this profile the war
-	     can't open a store that parley.mail.fileSource=jdbc names ("There is no file system jdbc"). -->
+	     can't open a store that parley.mail.fileSource=jdbc names ("There is no file system jdbc").
+	     It also puts in the JDBC user registry (parley-iam-registry-jdbc, with parley-jdbc-schema): without it the war can't make
+	     a registry that parley.iam.registry names ("Can't make the user registry ...JdbcUserRegistry"). -->
 	<profiles>
 		<profile>
 			<id>mysql-store</id>
@@ -239,6 +241,11 @@
 				<dependency>
 					<groupId>us.bringardner.parley</groupId>
 					<artifactId>parley-files-jdbc</artifactId>
+					<version>${project.version}</version>
+				</dependency>
+				<dependency>
+					<groupId>us.bringardner.parley</groupId>
+					<artifactId>parley-iam-registry-jdbc</artifactId>
 					<version>${project.version}</version>
 				</dependency>
 				<dependency>
