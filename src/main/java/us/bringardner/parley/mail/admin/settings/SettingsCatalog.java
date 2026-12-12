@@ -162,6 +162,16 @@ public final class SettingsCatalog {
 		perServer(g, "rate.userRecipientsPerMinute", "Recipients per minute, per logged-in user", NUMBER, "100", "A logged-in user who addresses more is refused (450 4.7.1). 0 means no limit.");
 		perServer(g, "rate.userMessagesPerDay", "Messages per day, per logged-in user", NUMBER, "1000", "The same over 24 hours. 0 means no limit.");
 		perServer(g, "rate.userRecipientsPerDay", "Recipients per day, per logged-in user", NUMBER, "2000", "The same over 24 hours. 0 means no limit.");
+		perServer(g, "dnsbl.zones", "Block lists (DNSBL)", LIST, null,
+				"DNS block lists to check every client address against when it connects, comma separated (e.g. zen.spamhaus.org). A listed client is refused (554 5.7.1). A list that can't be reached never blocks mail. Clients that may relay (a trusted network or a login) are not checked.");
+		perServer(g, "rdns.require", "Require reverse DNS", BOOLEAN, "false", "Refuse MAIL (450 4.7.25) from a client address with no reverse name that resolves back to the address.");
+		perServer(g, "helo.check", "Check the HELO name", BOOLEAN, "false", "Refuse a HELO/EHLO name that isn't a host name or address, or that claims to be this server or one of its domains (550 5.7.1).");
+		perServer(g, "pregreet.delay", "Wait before the greeting", DURATION, "0 (off)", "Wait this long before the greeting and refuse a client that speaks meanwhile (a real server waits for the greeting; many spam tools don't), e.g. 2s.");
+		perServer(g, "rate.connectionsPerMinute", "Connections per minute, per address", NUMBER, "0 (no limit)", "More connections from one address in a minute are refused (421 4.7.0). Clients that may relay are not limited.");
+		perServer(g, "rate.maxConcurrent", "Connections at once, per address", NUMBER, "0 (no limit)", "More connections open at the same time from one address are refused (421 4.7.0).");
+		perServer(g, "rate.messagesPerMinute", "Messages per minute, per address", NUMBER, "0 (no limit)", "More messages from one client address in a minute are refused (450 4.7.1). Clients that may relay are not limited.");
+		perServer(g, "rate.recipientsPerMinute", "Recipients per minute, per address", NUMBER, "0 (no limit)", "More recipients from one client address in a minute are refused (450 4.7.1).");
+		perServer(g, "checks.logOnly", "Only log failed checks", BOOLEAN, "false", "A failed check above (block list, reverse DNS, HELO, pregreet, the rate limits) is logged but nothing is refused, to try a new rule on live mail first.");
 		perServer(g, "timeout", "Idle timeout", DURATION, "5m", "Sessions idle this long are closed. RFC 5321 requires at least 5 minutes.");
 		perServer(g, "maxHops", "Most Received fields", NUMBER, "100", "A message with more counts as a loop and is refused.");
 
