@@ -19,6 +19,10 @@ import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.Paths;
+import java.util.concurrent.TimeUnit;
 import java.util.List;
 import java.util.Map;
 import java.util.function.BooleanSupplier;
@@ -58,6 +62,8 @@ public class WebAppTest {
 	private static int pop3Port;
 	private static int imapPort;
 	private static int ftpPort;
+	private static Path keyStore;
+	private static final String KEY_STORE_PASSWORD = "test-only-secret";
 
 	private static JsonNode domainNamed(String name) throws Exception {
 		for (JsonNode x : ok("GET", "/domains", null)) {
@@ -78,6 +84,29 @@ public class WebAppTest {
 		}
 	}
 
+	/** The FTP service requires TLS by default, so it won't start without a key store; any self-signed one will do here */
+	private static Path makeKeyStore() throws Exception {
+		Path file = Files.createTempFile("mail-admin-test", ".p12");
+		Files.delete(file);
+		boolean windows = System.getProperty("os.name").toLowerCase().contains("windows");
+		Path keytool = Paths.get(System.getProperty("java.home"), "bin", windows ? "keytool.exe" : "keytool");
+		Process p = new ProcessBuilder(keytool.toString(), "-genkeypair", "-alias", "test", "-keyalg", "RSA", "-keysize", "2048",
+				"-validity", "2", "-dname", "CN=mx.a.test", "-storetype", "PKCS12", "-keystore", file.toString(),
+				"-storepass", KEY_STORE_PASSWORD, "-keypass", KEY_STORE_PASSWORD)
+				.redirectErrorStream(true).redirectOutput(ProcessBuilder.Redirect.DISCARD).start();
+		try {
+			if (!p.waitFor(60, TimeUnit.SECONDS)) {
+				throw new IOException("keytool did not finish");
+			}
+		} finally {
+			p.destroyForcibly();
+		}
+		if (p.exitValue() != 0 || !Files.isRegularFile(file)) {
+			throw new IOException("keytool made no key store, exit " + p.exitValue());
+		}
+		return file;
+	}
+
 	@BeforeAll
 	public static void start() throws Exception {
 		// as the web application's listener does, before the first FileSource is made
@@ -88,6 +117,7 @@ public class WebAppTest {
 		pop3Port = freePort();
 		imapPort = freePort();
 		ftpPort = freePort();
+		keyStore = makeKeyStore();
 		String root = home.getChild("mail").getAbsolutePath().replace('\\', '/');
 		// the store's and the queue's own settings, as parley-servers-setup makes them (the queue names
 		// no aliases file: the application's own is used, and named when the queue's settings change)
@@ -104,6 +134,9 @@ public class WebAppTest {
 				+ "parley.mail.imap.port=" + imapPort + "\n"
 				+ "parley.mail.pop3.port=" + pop3Port + "\n"
 				+ "parley.mail.ftp.port=" + ftpPort + "\n"
+				+ "parley.mail.ftp.keyStoreName=" + keyStore.toString().replace('\\', '/') + "\n"
+				+ "parley.mail.ftp.keyStorePassword=" + KEY_STORE_PASSWORD + "\n"
+				+ "parley.mail.ftp.keyStoreType=PKCS12\n"
 				// the services that run (the implicit TLS ones, on their standard ports, would need a key store)
 				+ "parley.servers=smtp,submission,imap,pop3,ftp\n"
 				+ "parley.mail.admin.autoStart=true\n").getBytes(StandardCharsets.UTF_8));
@@ -127,6 +160,9 @@ public class WebAppTest {
 	public static void stop() throws Exception {
 		if (server != null) {
 			server.stop();
+		}
+		if (keyStore != null) {
+			Files.deleteIfExists(keyStore);
 		}
 		System.clearProperty(AdminHome.HOME_PROPERTY);
 		System.clearProperty(AdminHome.SETTINGS_PROPERTY);
