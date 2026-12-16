@@ -310,6 +310,15 @@ public final class SettingsCatalog {
 		perServer(g, "dataTimeout", "Data timeout", DURATION, "10m", "A transfer that moves no data for this long is aborted.");
 		perServer(g, "serverId", "Server id", TEXT, "from its name and port", "This server's id among those sharing the store.");
 
+		g = group("mqtt", "MQTT", "The MQTT broker's own settings. Its data is kept in a folder of the mail store. A TLS port is added as a listener (parley.mqtt.listeners, e.g. tls,8883,,true) and needs a key store.", ServiceId.MQTT);
+		perServer(g, "storeFolder", "Folder in the store", TEXT, "/mqtt", "The folder of the mail store that holds the broker's data. A store shared by several hosts needs a folder of its own on each host, for example /mqtt-mx2.");
+		perServer(g, "allowAnonymous", "Allow anonymous clients", BOOLEAN, "false", "Let a client connect without a user name.");
+		perServer(g, "protocolVersions", "Protocol versions", CHOICE, "both", "The MQTT versions a client may ask for.", "both", "3.1.1", "5.0");
+		perServer(g, "sessionExpiry", "Session expiry", DURATION, "7d", "How long a client may be offline before its session is deleted.");
+		perServer(g, "maxInflight", "Most messages in flight", NUMBER, "20", "QoS 1 and 2 messages sent to one client and not yet acknowledged.");
+		perServer(g, "maxQueuedMessages", "Most queued messages", NUMBER, "1000", "QoS 1 and 2 messages held for one offline client.");
+		perServer(g, "queueFullPolicy", "When a queue is full", CHOICE, "dropOldest", "What happens to a message for a client whose queue is full.", "dropOldest", "dropNewest", "reject");
+
 		g = group("listeners", "Listeners", "Each service's own settings: its port and limits. Empty uses the default. Which services run is set on the Dashboard (Turn on, Turn off).");
 		for (ServiceId s : ServiceId.values()) {
 			String p = s.prefix + ".";

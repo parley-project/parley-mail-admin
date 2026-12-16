@@ -711,7 +711,7 @@ public class WebAppTest {
 	public void settingsPage() throws Exception {
 		JsonNode s = ok("GET", "/settings", null);
 		assertTrue(s.get("groups").size() > 5);
-		assertEquals("[\"parley-mail.properties\",\"parley-smtp.properties\",\"parley-imap.properties\",\"parley-pop3.properties\",\"parley-mail-ftp.properties\"]", s.get("files").toString());
+		assertEquals("[\"parley-mail.properties\",\"parley-smtp.properties\",\"parley-imap.properties\",\"parley-pop3.properties\",\"parley-mail-ftp.properties\",\"parley-mqtt.properties\"]", s.get("files").toString());
 		HttpResponse<String> bad = call("PUT", "/settings", Map.of("changes", Map.of("parley.mail.pop3.port", "abc")));
 		assertEquals(400, bad.statusCode());
 		ok("PUT", "/settings", Map.of("changes", Map.of("parley.mail.tls.keyStorePassword", "s3cret")));

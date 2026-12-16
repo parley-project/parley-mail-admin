@@ -40,3 +40,6 @@ parley.mail.{ftp,ftps}.uploadMode
 
 # read by the suite's ftp to find the queue (parley-smtp's setting)
 parley.mail.smtp.queue
+
+# the suite's MQTT broker (mqtt): its folder in the mail store
+parley.mqtt.storeFolder

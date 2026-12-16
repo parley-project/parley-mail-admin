@@ -16,14 +16,16 @@ public enum ServiceId {
 	POP3(Protocol.POP3, "POP3", "Download mail; STLS before USER", "parley.mail.pop3", 110, false),
 	POP3S(Protocol.POP3, "POP3 (TLS)", "Download mail over implicit TLS", "parley.mail.pop3s", 995, true),
 	FTP(Protocol.FTP, "FTP", "Files in the mail store; AUTH TLS before login", "parley.mail.ftp", 21, false),
-	FTPS(Protocol.FTP, "FTP (TLS)", "Files in the mail store over implicit TLS", "parley.mail.ftps", 990, true);
+	FTPS(Protocol.FTP, "FTP (TLS)", "Files in the mail store over implicit TLS", "parley.mail.ftps", 990, true),
+	MQTT(Protocol.MQTT, "MQTT", "Publish and subscribe messaging; a TLS port is one of its listeners", "parley.mqtt", 1883, false);
 
 	/** The setting that lists the servers that run (parley-net's launcher reads it), in parley-mail.properties */
 	public static final String SERVERS = "parley.servers";
 
 	public enum Protocol {
 		SMTP("parley.mail.smtp", "parley-smtp.properties"), IMAP("parley.mail.imap", "parley-imap.properties"),
-		POP3("parley.mail.pop3", "parley-pop3.properties"), FTP("parley.mail.ftp", "parley-mail-ftp.properties");
+		POP3("parley.mail.pop3", "parley-pop3.properties"), FTP("parley.mail.ftp", "parley-mail-ftp.properties"),
+		MQTT("parley.mqtt", "parley-mqtt.properties");
 
 		/** The prefix of the protocol's first server (the relay, imap, pop3, ftp), whose file is the protocol's. */
 		public final String prefix;

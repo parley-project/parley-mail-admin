@@ -18,7 +18,8 @@ public final class ServerNames {
 
 	private static final String[][] SERVERS = { { "Smtp", "us.bringardner.parley.smtp" },
 			{ "Imap", "us.bringardner.parley.imap" }, { "Pop3", "us.bringardner.parley.pop3" },
-			{ "Ftp", "us.bringardner.parley.ftp" }, { "Dns", "us.bringardner.parley.dns" } };
+			{ "Ftp", "us.bringardner.parley.ftp" }, { "Dns", "us.bringardner.parley.dns" },
+			{ "Mqtt", "us.bringardner.parley.mqtt" } };
 
 	/** The level (a Logback level's number) the Logs page chose for a server's package, if any */
 	private static final Map<String, Integer> LEVELS = new ConcurrentHashMap<>();

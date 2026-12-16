@@ -26,7 +26,7 @@ parley.iam.registry.file=@HOME@/users.txt
 # The services that run (the Dashboard's Turn on and Turn off change this list). A new system runs none:
 # none can work before the first administrator is made (their domain is the primary domain), and the
 # administrator turns each one on when its settings are right. The services are, in order: smtp, submission,
-# submissions, imap, imaps, pop3, pop3s, ftp, ftps. The implicit TLS ones (submissions, imaps, pop3s, ftps)
+# submissions, imap, imaps, pop3, pop3s, ftp, ftps, mqtt. The implicit TLS ones (submissions, imaps, pop3s, ftps)
 # need a key store: until there is one they are skipped.
 parley.servers=
 
