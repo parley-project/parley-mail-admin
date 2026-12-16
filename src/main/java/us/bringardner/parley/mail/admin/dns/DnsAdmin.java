@@ -1,9 +1,7 @@
 package us.bringardner.parley.mail.admin.dns;
 
 import java.io.IOException;
-import java.io.OutputStream;
 import java.net.InetSocketAddress;
-import java.net.Socket;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.LinkedHashMap;
@@ -15,7 +13,7 @@ import java.util.Set;
 
 import us.bringardner.parley.dns.ByteBuffer;
 import us.bringardner.parley.dns.DNS;
-import us.bringardner.parley.dns.DnsTransport;
+import us.bringardner.parley.dns.DnsTcp;
 import us.bringardner.parley.dns.Message;
 import us.bringardner.parley.dns.RR;
 import us.bringardner.parley.dns.Tsig;
@@ -732,13 +730,9 @@ public final class DnsAdmin {
 		Tsig.Session session = Tsig.Session.client(key);
 		byte[] wire = session.signRequest(m.toByteArray());
 		byte[] answer;
-		try (Socket s = new Socket()) {
-			s.connect(new InetSocketAddress(host.trim(), port), TIMEOUT);
-			s.setSoTimeout(TIMEOUT);
-			OutputStream out = s.getOutputStream();
-			out.write(DnsTransport.frame(wire));
-			out.flush();
-			answer = DnsTransport.readFramed(s, System.currentTimeMillis() + TIMEOUT);
+		try (DnsTcp tcp = DnsTcp.open(new InetSocketAddress(host.trim(), port), System.currentTimeMillis() + TIMEOUT)) {
+			tcp.send(wire);
+			answer = tcp.read(System.currentTimeMillis() + TIMEOUT);
 		} catch (IOException e) {
 			throw new IOException("Can't reach the DNS server at " + host + ":" + port + " (" + e.getMessage() + "); set "
 					+ SettingsCatalog.ADMIN_DNS_HOST + " to an address it listens on", e);
