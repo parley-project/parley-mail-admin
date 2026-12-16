@@ -2,6 +2,14 @@
 
 ## parley-mail-admin 2.0.0 (unreleased)
 
+### Added (2026-12-16: the MQTT broker)
+
+- **The admin runs the MQTT broker** (`parley-mqtt`) in its server JVM: provider `mqtt`, a Dashboard card, a Listeners row and an MQTT group in Settings (`parley-mqtt.properties`: `storeFolder`, `allowAnonymous`, `protocolVersions`, `sessionExpiry`, `maxInflight`, `maxQueuedMessages`, `queueFullPolicy`). The broker keeps its data in the folder `parley.mqtt.storeFolder` (default `/mqtt`) of the suite's store unless `parley.mqtt.dataStore` names a store of its own. List `mqtt` in `parley.servers` to run it.
+
+### Fixed (2026-12-16: the Dashboard card of a protocol without a Margot card)
+
+- A protocol with no `brand/margot-<protocol>.svg` (MQTT has none) shows the plain Margot on the Dashboard instead of a broken image.
+
 ### Fixed (2026-12-12: the JDBC user registry in the war)
 
 - **`mvn -Pmysql-store package` puts the JDBC user registry in the war** (`parley-iam-registry-jdbc` and, through it, `parley-jdbc-schema`). A

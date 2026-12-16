@@ -51,6 +51,13 @@
 		return el;
 	}
 
+	/** A protocol without a Margot card of its own (no brand/margot-<protocol>.svg) shows the plain Margot. */
+	function margotFallback(ev) {
+		const img = ev.target;
+		img.removeEventListener('error', margotFallback);
+		img.src = 'brand/margot.svg';
+	}
+
 	function add(el, kids) {
 		for (const k of kids) {
 			if (k === null || k === undefined || k === false) continue;
@@ -464,7 +471,7 @@
 			for (const s of st.services) {
 				const proto = s.protocol.toLowerCase();
 				cards.appendChild(h('div.card', { class: s.state.toLowerCase() },
-					h('div.top', h('img', { src: 'brand/margot-' + proto + '.svg', alt: '' }),
+					h('div.top', h('img', { src: 'brand/margot-' + proto + '.svg', alt: '', onerror: margotFallback }),
 						h('div.grow', h('h3', s.label, ' ', stateBadge(s), ' ', s.restartNeeded ? h('span.badge.warn', 'restart') : null),
 							h('div.desc', s.description))),
 					h('dl.facts',
