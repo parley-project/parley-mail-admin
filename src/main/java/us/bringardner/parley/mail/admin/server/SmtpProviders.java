@@ -12,8 +12,8 @@ import us.bringardner.parley.smtp.SMTP;
 import us.bringardner.parley.smtp.queue.MailQueueBean;
 
 /**
- * The SMTP servers a launcher can run ({@code parley.servers=smtp,submission,submissions}): the
- * relay (MX, port 25), submission (587) and submission with implicit TLS (465). Each is made from
+ * The SMTP servers a launcher can run ({@code parley.servers=smtp,submission,submissions}): the same
+ * {@code SmtpServer} on port 25, 587 and 465 (the last with implicit TLS), differing only in their settings. Each is made from
  * its own configuration, read from {@code parley-mail.properties}, then {@code parley-smtp.properties}
  * (or the file {@code parley.mail.smtp.configFile} names). Each runs when parley.servers lists it, on
  * its own port ({@code <prefix>.port}: 25, 587, 465); submissions is skipped with a warning while it
@@ -32,6 +32,19 @@ public final class SmtpProviders {
 	private SmtpProviders() {
 	}
 
+	/**
+	 * Every SMTP server is the same class, and each reads only its own prefix. The administrator sets one host name
+	 * for the machine ({@code parley.mail.smtp.hostname}); the application gives it to a server that has none of its own.
+	 */
+	static void shareHostname(SmtpServer server) {
+		if (server.getHostname() == null || server.getHostname().isEmpty()) {
+			String shared = server.getProperty(SmtpServer.SMTP_PREFIX + ".hostname");
+			if (shared != null && !shared.trim().isEmpty()) {
+				server.setHostname(shared.trim());
+			}
+		}
+	}
+
 	/** A server whose store and queue are JMX beans while it runs */
 	static ServerMain.Service service(SmtpServer server, String id, String name, ServerContext context) {
 		return MailServices.service(server, id, name, context, c -> {
@@ -44,7 +57,7 @@ public final class SmtpProviders {
 		});
 	}
 
-	/** The relay (MX, port 25): {@code smtp} */
+	/** The server on port 25, settings prefix {@code parley.mail.smtp}: {@code smtp} */
 	public static final class Smtp extends MailServerProvider {
 		public Smtp() {
 			super("smtp", "SMTP relay (MX)", SMTP.SMTP_PORT, false);
@@ -53,10 +66,11 @@ public final class SmtpProviders {
 		@Override
 		public ServerMain.Service create(ServerContext context) throws Exception {
 			int port = standardPort();
-			SmtpServer s = MailServices.make(context, () -> new SmtpServer(port, SmtpServer.SMTP_NAME, false, false) {
+			SmtpServer s = MailServices.make(context, () -> new SmtpServer(port, SmtpServer.SMTP_NAME, false, SmtpServer.SMTP_PREFIX) {
 				@Override
 				protected void settingsRead(boolean fromFile) throws java.io.IOException {
 					super.settingsRead(fromFile);
+					shareHostname(this);
 					SuiteStore.tell(this); // the application tells the server how the store is shared
 				}
 			});
@@ -64,7 +78,7 @@ public final class SmtpProviders {
 		}
 	}
 
-	/** Submission (RFC 6409, port 587, STARTTLS): {@code submission} */
+	/** The server on port 587 (STARTTLS), settings prefix {@code parley.mail.submission}: {@code submission} */
 	public static final class Submission extends MailServerProvider {
 		public Submission() {
 			super("submission", "SMTP submission", SMTP.SUBMISSION_PORT, false);
@@ -73,10 +87,11 @@ public final class SmtpProviders {
 		@Override
 		public ServerMain.Service create(ServerContext context) throws Exception {
 			int port = standardPort();
-			SmtpServer s = MailServices.make(context, () -> new SmtpServer(port, SmtpServer.SMTP_NAME, false, true) {
+			SmtpServer s = MailServices.make(context, () -> new SmtpServer(port, SmtpServer.SMTP_NAME, false, SmtpServer.SUBMISSION_PREFIX) {
 				@Override
 				protected void settingsRead(boolean fromFile) throws java.io.IOException {
 					super.settingsRead(fromFile);
+					shareHostname(this);
 					SuiteStore.tell(this); // the application tells the server how the store is shared
 				}
 			});
@@ -84,7 +99,7 @@ public final class SmtpProviders {
 		}
 	}
 
-	/** Submission with implicit TLS (RFC 8314, port 465): {@code submissions}; it needs a TLS key store */
+	/** The server on port 465 with implicit TLS (RFC 8314), settings prefix {@code parley.mail.submissions}: {@code submissions}; it needs a TLS key store */
 	public static final class Submissions extends MailServerProvider {
 		public Submissions() {
 			super("submissions", "SMTP submission with implicit TLS", SMTP.SUBMISSIONS_PORT, true);
@@ -93,10 +108,11 @@ public final class SmtpProviders {
 		@Override
 		public ServerMain.Service create(ServerContext context) throws Exception {
 			int port = standardPort();
-			SmtpServer s = MailServices.make(context, () -> new SmtpServer(port, SmtpServer.SMTP_NAME, true, true) {
+			SmtpServer s = MailServices.make(context, () -> new SmtpServer(port, SmtpServer.SMTP_NAME, true, SmtpServer.SUBMISSIONS_PREFIX) {
 				@Override
 				protected void settingsRead(boolean fromFile) throws java.io.IOException {
 					super.settingsRead(fromFile);
+					shareHostname(this);
 					SuiteStore.tell(this); // the application tells the server how the store is shared
 				}
 			});

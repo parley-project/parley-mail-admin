@@ -155,7 +155,8 @@ public final class SettingsCatalog {
 				"Required. The name in the greeting, EHLO, Received fields, bounces and reports: this machine's own, for the relay and (unless one is set for it) the submission servers. It must match the PTR record of the server's public address and the MX records.");
 		perServer(g, "relayNetworks", "Relay networks", LIST, null,
 				"Client networks that may send to other domains without logging in, e.g. 127.0.0.1/32,10.0.0.0/8.");
-		perServer(g, "requireTls", "Require TLS", BOOLEAN, "false", "Offer AUTH (and on the submission ports, accept MAIL) only after STARTTLS.");
+		perServer(g, "requireTls", "Require TLS", BOOLEAN, "false", "Offer AUTH, and accept MAIL, only after STARTTLS.");
+		perServer(g, "maxNonMailCommands", "Commands that send no mail", NUMBER, "20", "A connection that sends more NOOP, RSET or VRFY than this since its last MAIL is closed. 0: no limit.");
 		perServer(g, "maxMessageSize", "Largest message (bytes)", NUMBER, "52428800", "The SIZE limit.");
 		perServer(g, "maxRecipients", "Recipients per message", NUMBER, "100", "More are refused (452).");
 		perServer(g, "rate.userMessagesPerMinute", "Messages per minute, per logged-in user", NUMBER, "30", "A logged-in user who sends more is refused (450 4.7.1) and the refusal is logged. 0 means no limit.");

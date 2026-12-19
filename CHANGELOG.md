@@ -2,6 +2,12 @@
 
 ## parley-mail-admin 2.0.0 (unreleased)
 
+### Changed (2026-12-19: one SmtpServer, no roles)
+
+- **The SMTP providers make the same `SmtpServer` on every port** (parley-smtp's roles are gone): `smtp`, `submission` and `submissions` differ only in port, implicit TLS and the settings prefix they read (`new SmtpServer(port, name, secure, prefix)`). Deployment is unchanged.
+- **The host name is still one setting for the machine** (`parley.mail.smtp.hostname`). A server reads only its own prefix now, so the application gives that name to a server that has none of its own (`SmtpProviders.shareHostname`); a server's own `hostname` still wins.
+- Settings: `maxNonMailCommands` per SMTP server (default 20); `requireTls` now also refuses MAIL on every SMTP server. Needs parley-smtp's `no-roles` and parley-net's `login-limit-per-connection`.
+
 ### Added (2026-12-16: the MQTT broker)
 
 - **The admin runs the MQTT broker** (`parley-mqtt`) in its server JVM: provider `mqtt`, a Dashboard card, a Listeners row and an MQTT group in Settings (`parley-mqtt.properties`: `storeFolder`, `allowAnonymous`, `protocolVersions`, `sessionExpiry`, `maxInflight`, `maxQueuedMessages`, `queueFullPolicy`). The broker keeps its data in the folder `parley.mqtt.storeFolder` (default `/mqtt`) of the suite's store unless `parley.mqtt.dataStore` names a store of its own. List `mqtt` in `parley.servers` to run it.

@@ -270,19 +270,33 @@ public class TestSmtpProviders {
 		assertEquals("235", auth(smtp, "tony", "secret"), "the relay has the shared users");
 	}
 
+	/** No server has a role: implicit TLS is a transport setting of any server, and the prefix is the one it is given. */
 	@Test
-	public void noRelayWithImplicitTlsInCode() {
-		assertThrows(IllegalArgumentException.class, () -> new SmtpServer(0, SmtpServer.SMTP_NAME, true), "a relay with implicit TLS");
-		assertThrows(IllegalArgumentException.class, () -> new SmtpServer(0, SmtpServer.SMTP_NAME, true, false), "a relay with implicit TLS");
-		SmtpServer submissions = new SmtpServer(0, SmtpServer.SMTP_NAME, true, true);
+	public void implicitTlsAndThePrefixAreJustSettings() {
+		SmtpServer smtp = new SmtpServer(0, SmtpServer.SMTP_NAME, true);
+		assertEquals(SmtpServer.SMTP_PREFIX, smtp.getPropertyPrefix());
+		SmtpServer submissions = new SmtpServer(0, SmtpServer.SMTP_NAME, true, SmtpServer.SUBMISSIONS_PREFIX);
 		assertEquals(SmtpServer.SUBMISSIONS_PREFIX, submissions.getPropertyPrefix());
-		assertThrows(IllegalArgumentException.class, () -> submissions.setSubmission(false), "made a relay with implicit TLS");
-		assertTrue(submissions.isSubmission(), "unchanged when refused");
-		assertEquals(SmtpServer.SUBMISSIONS_PREFIX, submissions.getPropertyPrefix());
-		SmtpServer relay = new SmtpServer(0, SmtpServer.SMTP_NAME, false);
-		relay.setSubmission(true);
-		assertEquals(SmtpServer.SUBMISSION_PREFIX, relay.getPropertyPrefix());
-		relay.setSubmission(false);
-		assertEquals(SmtpServer.SMTP_PREFIX, relay.getPropertyPrefix());
+		SmtpServer submission = new SmtpServer(0, SmtpServer.SMTP_NAME, false, SmtpServer.SUBMISSION_PREFIX);
+		assertEquals(SmtpServer.SUBMISSION_PREFIX, submission.getPropertyPrefix());
+	}
+
+	/** The administrator sets one host name for the machine; a server with none of its own gets it from the application. */
+	@Test
+	public void aServerWithNoHostnameOfItsOwnGetsTheMachinesFromTheApplication() throws Exception {
+		int smtp = freePort();
+		int submission = freePort();
+		MailStoreSetup.setUp(dir().getChild("mail"), "mx.shared.test");
+		write("smtp.properties", "parley.mail.root=" + dir().getChild("mail").getPath(), "parley.mail.smtp.port=" + smtp,
+				"parley.mail.submission.port=" + submission, "parley.mail.smtp.hostname=mx.shared.test");
+		System.setProperty("parley.mail.smtp.configFile", dir().getChild("smtp.properties").getPath());
+		ServerContext context = new ServerContext(javax.management.MBeanServerFactory.newMBeanServer());
+		launcher = new ServerLauncher("SmtpHostnameTest", new LaunchSettings(new Properties()), Arrays.asList("smtp", "submission"), context);
+		launcher.init();
+		launcher.startAll();
+		try (java.net.Socket s = new java.net.Socket("localhost", submission)) {
+			s.setSoTimeout(10000);
+			assertTrue(reply(new java.io.BufferedReader(new java.io.InputStreamReader(s.getInputStream(), StandardCharsets.US_ASCII))).startsWith("220 mx.shared.test"), "the greeting names the machine");
+		}
 	}
 }
