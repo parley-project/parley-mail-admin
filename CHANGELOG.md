@@ -5,7 +5,7 @@
 ### Changed (2026-12-19: one SmtpServer, no roles)
 
 - **The SMTP providers make the same `SmtpServer` on every port** (parley-smtp's roles are gone): `smtp`, `submission` and `submissions` differ only in port, implicit TLS and the settings prefix they read (`new SmtpServer(port, name, secure, prefix)`). Deployment is unchanged.
-- **The host name is still one setting for the machine** (`parley.mail.smtp.hostname`). A server reads only its own prefix now, so the application gives that name to a server that has none of its own (`SmtpProviders.shareHostname`); a server's own `hostname` still wins.
+- **The machine's settings are still set once**: `hostname`, `dnsCache.maxEntries` and `dnsCache.share` under `parley.mail.smtp`. A server reads only its own prefix now, so the application (`SmtpProviders.MachineSmtpServer`) gives these three to a server that has none of its own; a server's own setting wins, and nothing else is shared.
 - Settings: `maxNonMailCommands` per SMTP server (default 20); `requireTls` now also refuses MAIL on every SMTP server. Needs parley-smtp's `no-roles` and parley-net's `login-limit-per-connection`.
 
 ### Added (2026-12-16: the MQTT broker)

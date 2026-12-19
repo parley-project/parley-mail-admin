@@ -281,6 +281,26 @@ public class TestSmtpProviders {
 		assertEquals(SmtpServer.SUBMISSION_PREFIX, submission.getPropertyPrefix());
 	}
 
+	/** The machine's settings under parley.mail.smtp are given to a server with none of its own, and a server's own wins. */
+	@Test
+	public void theMachinesSettingsAreGivenToAServerThatHasNone() {
+		System.setProperty("parley.mail.smtp.dnsCache.maxEntries", "77");
+		System.setProperty("parley.mail.smtp.dnsCache.share", "mail");
+		System.setProperty("parley.mail.smtp.requireTls", "true");
+		System.setProperty("parley.mail.submission.dnsCache.share", "own");
+		try {
+			SmtpProviders.MachineSmtpServer submission = new SmtpProviders.MachineSmtpServer(0, false, SmtpServer.SUBMISSION_PREFIX);
+			assertEquals("77", submission.getProperty("parley.mail.submission.dnsCache.maxEntries"), "the machine's");
+			assertEquals("own", submission.getProperty("parley.mail.submission.dnsCache.share"), "its own wins");
+			assertEquals(null, submission.getProperty("parley.mail.submission.requireTls"), "only the machine's settings are given");
+		} finally {
+			for (String k : new String[] {"dnsCache.maxEntries", "dnsCache.share", "requireTls"}) {
+				System.clearProperty("parley.mail.smtp." + k);
+			}
+			System.clearProperty("parley.mail.submission.dnsCache.share");
+		}
+	}
+
 	/** The administrator sets one host name for the machine; a server with none of its own gets it from the application. */
 	@Test
 	public void aServerWithNoHostnameOfItsOwnGetsTheMachinesFromTheApplication() throws Exception {

@@ -33,15 +33,30 @@ public final class SmtpProviders {
 	}
 
 	/**
-	 * Every SMTP server is the same class, and each reads only its own prefix. The administrator sets one host name
-	 * for the machine ({@code parley.mail.smtp.hostname}); the application gives it to a server that has none of its own.
+	 * Every SMTP server is the same class, and each reads only its own prefix. The administrator sets some settings
+	 * once for the machine, under {@code parley.mail.smtp}: its host name and the DNS cache's size and share name.
+	 * The application gives them to a server that has none of its own; a server's own setting always wins.
 	 */
-	static void shareHostname(SmtpServer server) {
-		if (server.getHostname() == null || server.getHostname().isEmpty()) {
-			String shared = server.getProperty(SmtpServer.SMTP_PREFIX + ".hostname");
-			if (shared != null && !shared.trim().isEmpty()) {
-				server.setHostname(shared.trim());
+	static final java.util.Set<String> MACHINE_SETTINGS = java.util.Set.of("hostname", "dnsCache.maxEntries", "dnsCache.share");
+
+	/** An SMTP server that takes the machine's settings (see {@link #MACHINE_SETTINGS}) from {@code parley.mail.smtp} when its own prefix has none */
+	static class MachineSmtpServer extends SmtpServer {
+
+		MachineSmtpServer(int port, boolean secure, String prefix) {
+			super(port, SmtpServer.SMTP_NAME, secure, prefix);
+		}
+
+		@Override
+		public String getProperty(String propertyName) {
+			String v = super.getProperty(propertyName);
+			String own = getPropertyPrefix() + ".";
+			if ((v == null || v.trim().isEmpty()) && propertyName != null && propertyName.startsWith(own) && !SmtpServer.SMTP_PREFIX.equals(getPropertyPrefix())) {
+				String name = propertyName.substring(own.length());
+				if (MACHINE_SETTINGS.contains(name)) {
+					return super.getProperty(SmtpServer.SMTP_PREFIX + "." + name);
+				}
 			}
+			return v;
 		}
 	}
 
@@ -66,11 +81,10 @@ public final class SmtpProviders {
 		@Override
 		public ServerMain.Service create(ServerContext context) throws Exception {
 			int port = standardPort();
-			SmtpServer s = MailServices.make(context, () -> new SmtpServer(port, SmtpServer.SMTP_NAME, false, SmtpServer.SMTP_PREFIX) {
+			SmtpServer s = MailServices.make(context, () -> new MachineSmtpServer(port, false, SmtpServer.SMTP_PREFIX) {
 				@Override
 				protected void settingsRead(boolean fromFile) throws java.io.IOException {
 					super.settingsRead(fromFile);
-					shareHostname(this);
 					SuiteStore.tell(this); // the application tells the server how the store is shared
 				}
 			});
@@ -87,11 +101,10 @@ public final class SmtpProviders {
 		@Override
 		public ServerMain.Service create(ServerContext context) throws Exception {
 			int port = standardPort();
-			SmtpServer s = MailServices.make(context, () -> new SmtpServer(port, SmtpServer.SMTP_NAME, false, SmtpServer.SUBMISSION_PREFIX) {
+			SmtpServer s = MailServices.make(context, () -> new MachineSmtpServer(port, false, SmtpServer.SUBMISSION_PREFIX) {
 				@Override
 				protected void settingsRead(boolean fromFile) throws java.io.IOException {
 					super.settingsRead(fromFile);
-					shareHostname(this);
 					SuiteStore.tell(this); // the application tells the server how the store is shared
 				}
 			});
@@ -108,11 +121,10 @@ public final class SmtpProviders {
 		@Override
 		public ServerMain.Service create(ServerContext context) throws Exception {
 			int port = standardPort();
-			SmtpServer s = MailServices.make(context, () -> new SmtpServer(port, SmtpServer.SMTP_NAME, true, SmtpServer.SUBMISSIONS_PREFIX) {
+			SmtpServer s = MailServices.make(context, () -> new MachineSmtpServer(port, true, SmtpServer.SUBMISSIONS_PREFIX) {
 				@Override
 				protected void settingsRead(boolean fromFile) throws java.io.IOException {
 					super.settingsRead(fromFile);
-					shareHostname(this);
 					SuiteStore.tell(this); // the application tells the server how the store is shared
 				}
 			});
