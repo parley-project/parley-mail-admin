@@ -115,6 +115,25 @@ public class TestQueueReload {
 		}
 	}
 
+	/** What the server answers to DATA after a recipient it accepted: 354 starts the message, 554 refuses it */
+	private static String data(int port, String address) throws Exception {
+		try (Socket s = new Socket("127.0.0.1", port)) {
+			BufferedReader in = new BufferedReader(new InputStreamReader(s.getInputStream(), StandardCharsets.US_ASCII));
+			OutputStream out = s.getOutputStream();
+			assertTrue(reply(in).startsWith("220"));
+			out.write("EHLO client.example\r\n".getBytes(StandardCharsets.US_ASCII));
+			assertTrue(reply(in).startsWith("250"));
+			out.write("MAIL FROM:<someone@example.com>\r\n".getBytes(StandardCharsets.US_ASCII));
+			assertTrue(reply(in).startsWith("250"));
+			out.write(("RCPT TO:<" + address + ">\r\n").getBytes(StandardCharsets.US_ASCII));
+			assertTrue(reply(in).startsWith("250"), "the recipient is accepted at RCPT: " + address);
+			out.write("DATA\r\n".getBytes(StandardCharsets.US_ASCII));
+			String r = reply(in);
+			out.write("QUIT\r\n".getBytes(StandardCharsets.US_ASCII));
+			return r;
+		}
+	}
+
 	/** The user file the server reads, with the domains as the registry's domains */
 	private FileSource usersFile;
 
@@ -164,6 +183,10 @@ public class TestQueueReload {
 		// domain refuses the user, any other domain accepts it
 		String notLocal = rcpt(port, "nobody@new.example");
 		assertTrue(notLocal.startsWith("250"), "not a local domain yet, the server answered: " + notLocal);
+		// the refusal is at DATA: a client that may not relay is refused whole for a recipient of another domain
+		String refused = data(port, "boss@new.example");
+		assertTrue(refused.startsWith("554 5.7.1 Relay access denied"), "not a local domain yet, so no relay: " + refused);
+		assertTrue(data(port, "tony@localhost").startsWith("354"), "a local recipient is not refused");
 
 		// the administrator adds the domain, an alias and a DKIM key: all in the user registry
 		FileSource key = dir().getChild("new.example.pem");
@@ -176,6 +199,7 @@ public class TestQueueReload {
 		assertTrue(used.contains("domains [localhost, new.example]") && used.contains("DKIM keys for [new.example]") && used.contains("shared key new.example"), used);
 		assertTrue(rcpt(port, "boss@new.example").startsWith("250"), "the alias of the new domain");
 		assertTrue(rcpt(port, "nobody@new.example").startsWith("5"), "a local domain refuses a user it does not have");
+		assertTrue(data(port, "boss@new.example").startsWith("354"), "the new domain is local now: DATA is not refused");
 		assertTrue(rcpt(port, "tony@localhost").startsWith("250"), "the other domain still");
 
 		// a key that can't be read: an error, and nothing changes
@@ -190,6 +214,7 @@ public class TestQueueReload {
 		used = bean.reload();
 		assertTrue(used.contains("domains [localhost]") && used.contains("DKIM keys for []"), used);
 		assertTrue(rcpt(port, "nobody@new.example").startsWith("250"), "no longer a local domain");
+		assertTrue(data(port, "nobody@new.example").startsWith("554 5.7.1 Relay access denied"), "no longer a local domain: refused at DATA");
 		assertTrue(rcpt(port, "tony@localhost").startsWith("250"));
 	}
 }
