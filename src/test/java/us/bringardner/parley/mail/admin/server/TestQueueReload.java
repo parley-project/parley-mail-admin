@@ -159,7 +159,8 @@ public class TestQueueReload {
 		MailQueueMXBean bean = JMX.newMXBeanProxy(mbs, new ObjectName("us.bringardner.parley:type=MailQueue,name=smtp"), MailQueueMXBean.class);
 
 		assertTrue(rcpt(port, "tony@localhost").startsWith("250"));
-		assertTrue(rcpt(port, "boss@new.example").startsWith("5"), "not a local domain yet");
+		String notLocal = rcpt(port, "boss@new.example");
+		assertTrue(notLocal.startsWith("5"), "not a local domain yet, the server answered: " + notLocal);
 
 		// the administrator adds the domain, an alias and a DKIM key: all in the user registry
 		FileSource key = dir().getChild("new.example.pem");
