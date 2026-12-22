@@ -159,19 +159,23 @@ public class TestQueueReload {
 		MailQueueMXBean bean = JMX.newMXBeanProxy(mbs, new ObjectName("us.bringardner.parley:type=MailQueue,name=smtp"), MailQueueMXBean.class);
 
 		assertTrue(rcpt(port, "tony@localhost").startsWith("250"));
-		String notLocal = rcpt(port, "boss@new.example");
-		assertTrue(notLocal.startsWith("5"), "not a local domain yet, the server answered: " + notLocal);
+		// a recipient of another domain is accepted at RCPT whoever the client is and refused at DATA when the
+		// client may not relay, so an unknown user is how a local domain is told from one that is not: a local
+		// domain refuses the user, any other domain accepts it
+		String notLocal = rcpt(port, "nobody@new.example");
+		assertTrue(notLocal.startsWith("250"), "not a local domain yet, the server answered: " + notLocal);
 
 		// the administrator adds the domain, an alias and a DKIM key: all in the user registry
 		FileSource key = dir().getChild("new.example.pem");
 		TestFiles.writeBytes(key, DkimKeys.toPem(DkimKeys.generate("rsa").getPrivate()).getBytes(StandardCharsets.US_ASCII));
 		String keyed = "domain: new.example , dkim.selector=s1|dkim.key=" + key.getPath() + "|primary=true";
 		write(users, "tony , secret , READ|WRITE , alias.boss@new.example=true", "domain: localhost", keyed);
-		assertTrue(rcpt(port, "boss@new.example").startsWith("5"), "not before the reload");
+		assertTrue(rcpt(port, "nobody@new.example").startsWith("250"), "not before the reload");
 
 		String used = bean.reload();
 		assertTrue(used.contains("domains [localhost, new.example]") && used.contains("DKIM keys for [new.example]") && used.contains("shared key new.example"), used);
 		assertTrue(rcpt(port, "boss@new.example").startsWith("250"), "the alias of the new domain");
+		assertTrue(rcpt(port, "nobody@new.example").startsWith("5"), "a local domain refuses a user it does not have");
 		assertTrue(rcpt(port, "tony@localhost").startsWith("250"), "the other domain still");
 
 		// a key that can't be read: an error, and nothing changes
@@ -185,7 +189,7 @@ public class TestQueueReload {
 		write(users, "tony , secret , READ|WRITE", "domain: localhost");
 		used = bean.reload();
 		assertTrue(used.contains("domains [localhost]") && used.contains("DKIM keys for []"), used);
-		assertTrue(rcpt(port, "boss@new.example").startsWith("5"), "no longer a local domain");
+		assertTrue(rcpt(port, "nobody@new.example").startsWith("250"), "no longer a local domain");
 		assertTrue(rcpt(port, "tony@localhost").startsWith("250"));
 	}
 }
