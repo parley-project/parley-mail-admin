@@ -33,6 +33,7 @@ import org.junit.jupiter.api.MethodOrderer;
 import org.junit.jupiter.api.Order;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestMethodOrder;
+import org.junit.jupiter.api.Tag;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -48,6 +49,7 @@ import us.bringardner.parley.logging.testing.ErrorsExpected;
  */
 @TestMethodOrder(MethodOrderer.OrderAnnotation.class)
 @ErrorsExpected
+@Tag("smoke")
 public class WebAppTest {
 
 	private static DevServer server;
